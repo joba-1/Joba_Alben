@@ -195,7 +195,8 @@ export class Live {
     if (this.isPresenter()) {
       const fol = watchers.filter(m => m.following).length;
       bar.append(h('div', { class: 'lb-row' }, h('span', { class: 'dot live' }),
-        h('span', { class: 'grow', text: `${t('youPresent')} · ${watchers.length} ${t('watchersN')}${watchers.length ? ` · ${fol} ${fol === 1 ? t('follows') : t('following')}` : ''}` }),
+        // everyone who joined is a watcher; only mention those currently browsing on their own
+        h('span', { class: 'grow', text: `${t('youPresent')} · ${watchers.length} ${t('watchersN')}${watchers.length - fol > 0 ? ` · ${watchers.length - fol} ${t(watchers.length - fol === 1 ? 'lookingAround' : 'lookingAroundN')}` : ''}` }),
         watchers.length && fol < watchers.length ? btn('⟲ ' + t('recallAll'), () => this.send({ t: 'show.recall' })) : null,
         watchers.length ? btn(t('handover'), () => this.handover()) : null,
         chatBtn(), btn(t('endShow'), () => this.end())));

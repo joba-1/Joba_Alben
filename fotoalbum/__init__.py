@@ -1,3 +1,3 @@
 """Fotoalbum: private shared photo album (see docs/spec.md)."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
