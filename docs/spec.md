@@ -113,7 +113,7 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | **PhotoSwipe 5** (vendored) | Pinch-zoom, momentum swipe and fullscreen quirks are solved. |
 | **SQLite (WAL)** | Small relational data with a single writer process. |
 | **Pillow + pillow-heif** | HEIC and AVIF support, as already used by PhotoSync. |
-| **PhotoSync as a subprocess** with its own config (target = the instance's `library/uploads/`) | PhotoSync is an external photo pipeline (faces, geocoding, describe, translate) that writes `.txt` sidecars; fotoalbum reuses it instead of copying it and parses the sidecars. A **shared faces DB** means people already named in the owner's photo library are recognised by name. |
+| **PhotoSync as an optional subprocess** (off by default; the album works without it) with its own config (target = the instance's `library/uploads/`) | PhotoSync is an external photo pipeline (faces, geocoding, describe, translate) that writes `.txt` sidecars; fotoalbum reuses it instead of copying it and parses the sidecars. A **shared faces DB** means people already named in the owner's photo library are recognised by name. |
 | **Own chunked upload protocol** (tus-like: create, PATCH with offset, HEAD to resume) | It needs about 100 lines on each side. A tus server library would add a dependency and its own storage layout for little gain. |
 | **In-process WebSocket hub** instead of a message broker (MQTT) | All participants are browsers of one service; a broker would add a hop and a second auth domain. Upgrade path in spec-live §4. |
 | **Own email-code login**, not behind an SSO proxy | Guests are not household accounts, and email codes need no passwords. |

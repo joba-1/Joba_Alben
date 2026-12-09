@@ -1,0 +1,72 @@
+# Fotoalbum
+
+A private photo album for one group of people (a family, friends, a trip), shared over the web
+and made for phones as well as wide screens.
+
+- **Album view:** pages with captions like a printed album, shown as two-page spreads on wide
+  screens, swipeable on phones. A photo view shows description and metadata; full view has
+  zoom. Display images are small (AVIF/WebP), downloads deliver the original.
+- **Together:**
+  - Members arrange the photos across pages, with undo.
+  - Titles and descriptions are versioned and edited in two languages (de/en).
+  - Members upload single photos or whole folders, resumable, with duplicates detected and the
+    uploader deciding whether GPS is kept.
+- **Live shows:** one member presents and the others follow on their own devices, with a chat
+  whose messages stay as photo comments.
+- **Access:** only invited email addresses. Login works with a one-time code by mail; after
+  that, a device cookie (sliding 30 days) keeps the device logged in. No passwords.
+- **Directory:** albums can be public (title listed, with a "request access" form) or private.
+  Either way, the photos are visible only to invited members.
+
+One instance serves one album. More albums run as more instances of the same code.
+
+## Optional: AI descriptions with PhotoSync
+
+Fotoalbum works on its own. Titles and descriptions are then written by the members.
+
+It can additionally run an external photo pipeline that writes Markdown-like `.txt` sidecars next
+to each photo, with title and description (en/de), people, place and context. The author's own
+tool for this, PhotoSync, is not public. Any tool that writes the same sidecar sections works
+too; the format is described in [docs/spec-data.md](docs/spec-data.md) §4 and the call in
+[docs/spec-upload.md](docs/spec-upload.md) §4. Enable it with `photosync.enabled: true` and
+`photosync.cmd`.
+
+Without such a tool:
+- uploads become visible right away, without AI texts,
+- the seed import (`fotoalbum import <folder>`) takes the date from EXIF,
+- everything else is unaffected.
+
+## Quick start (development)
+
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
+cp config.example.yaml dev.yaml       # set data.dir, admin.email, users, server.public_origin,
+                                      # cookie_secure: false and mail.backend: log
+.venv/bin/fotoalbum --config dev.yaml import /path/to/photos
+.venv/bin/fotoalbum --config dev.yaml serve --mount   # http://127.0.0.1:8127/album/<instance>/
+.venv/bin/python -m pytest -q
+```
+
+With `mail.backend: log`, login codes appear in the server log instead of being mailed.
+
+## Production
+
+Linux with systemd, Apache as TLS reverse proxy and a local SMTP relay:
+
+```bash
+sudo ./install.sh <instance> <port>
+```
+
+Site-specific paths go into `/etc/fotoalbum/install.env`. See [docs/admin.md](docs/admin.md).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/spec.md](docs/spec.md) | Requirements, architecture, decisions |
+| [docs/spec-auth.md](docs/spec-auth.md) | Login, sessions and a threat model |
+| [docs/spec-ui.md](docs/spec-ui.md), [spec-live.md](docs/spec-live.md), [spec-upload.md](docs/spec-upload.md), [spec-images.md](docs/spec-images.md), [spec-data.md](docs/spec-data.md) | Components |
+| [docs/admin.md](docs/admin.md), [docs/user.md](docs/user.md), [docs/test.md](docs/test.md) | Operations, users, tests |
+
+Vendored front-end libraries: [SortableJS](https://github.com/SortableJS/Sortable) and
+[PhotoSwipe](https://photoswipe.com) (MIT, licenses in `fotoalbum/static/vendor/`).

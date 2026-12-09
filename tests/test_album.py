@@ -148,3 +148,20 @@ def test_sidecar_parser_year_only():
     sc = sidecar.parse("## Technical Data\n\n- Date taken: 2024\n\n## Title\n\nX\n")
     assert sidecar.taken_to_iso(sc.taken) == ("2024", "year")
     assert sc.title == {"en": "X"}
+
+
+def test_import_and_upload_work_without_photosync(cfg, tmp_path):
+    """PhotoSync is optional: no sidecars, photosync disabled -> photos import, texts stay empty."""
+    from PIL import Image
+    from fotoalbum.db import Database
+    from fotoalbum.importer import import_folder
+    src = tmp_path / "plain"
+    src.mkdir()
+    exif = Image.Exif()
+    exif[0x0132] = "2024:07:14 12:00:00"      # DateTime (fallback when no sidecar)
+    Image.new("RGB", (64, 48), (1, 2, 3)).save(src / "a.jpg", exif=exif)
+    db = Database(tmp_path / "plain.sqlite3")
+    assert cfg["photosync"]["enabled"] is False
+    ids = import_folder(cfg, db, src, "admin@example.org", per_page=4, workers=1)
+    d = album.photo_detail(db, ids[0], {})
+    assert d["status"] == "ready" and d["title"] == {} and d["people"] == []
