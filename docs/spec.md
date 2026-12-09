@@ -181,7 +181,7 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | Q2 | German UI, English for browsers set to English. |
 | Q3 | One album per instance; other groups get their own instance. |
 | Q4 | URL `/album/summer-2024/` on 443. The same-origin trade-off is in spec-auth R5. |
-| Q5 | The uploader decides per upload, with a per-photo override: keep (shown and downloadable) or remove (stripped before processing). **Default in the dialog: remove** (privacy by default). Note that *remove → keep* cannot be undone later, because the coordinates are gone. **Still to be confirmed by the owner.** |
+| Q5 | The uploader decides per upload, with a per-photo override: keep (shown and downloadable) or remove (stripped before processing). **No preselection** (owner decision 2026-12-09): both options are equally easy to pick, and the upload starts only once one is chosen. The server rejects uploads without a choice (`location_required`). Note that *remove → keep* cannot be undone later, because the coordinates are gone. |
 | Q6 | Chat is kept as photo comments. Authors can edit or delete their own messages, which are marked as such. |
 
 ## 7. Milestones

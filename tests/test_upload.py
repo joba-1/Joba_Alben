@@ -68,20 +68,20 @@ def test_batch_fills_one_page(ute, state):
 def test_resume_and_offset_mismatch(ute):
     data = jpeg_bytes()
     sha = hashlib.sha256(data).hexdigest()
-    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": sha})
+    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": sha, "location": "keep"})
     uid = r.json()["id"]
     assert ute.patch(f"/api/uploads/{uid}", content=data[:500], headers={"Upload-Offset": "0"}).status_code == 204
     r = ute.patch(f"/api/uploads/{uid}", content=data[:500], headers={"Upload-Offset": "0"})
     assert r.status_code == 409 and r.headers["upload-offset"] == "500"
     # "reload": creating again with the same content resumes the same upload
-    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": sha})
+    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": sha, "location": "keep"})
     assert r.json() == {"id": uid, "offset": 500}
     assert ute.head(f"/api/uploads/{uid}").headers["upload-offset"] == "500"
 
 
 def test_other_user_cannot_touch_upload(ute, client, state):
     data = jpeg_bytes()
-    uid = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}).json()["id"]
+    uid = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "location": "keep"}).json()["id"]
     from conftest import ORIGIN, login
     from fastapi.testclient import TestClient
     bea = TestClient(client.app, base_url=ORIGIN)
@@ -100,7 +100,7 @@ def test_duplicate_detected(ute, state):
 
 def test_sha_mismatch_rejected(ute):
     data = jpeg_bytes()
-    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": "0" * 64})
+    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": "0" * 64, "location": "remove"})
     uid = r.json()["id"]
     ute.patch(f"/api/uploads/{uid}", content=data, headers={"Upload-Offset": "0"})
     r = ute.post(f"/api/uploads/{uid}/complete")
@@ -122,7 +122,7 @@ def test_limit_reached(ute, state):
 
 def test_too_large(ute, state):
     state.cfg.raw["upload"]["max_file_mb"] = 0.001
-    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": 5000, "sha256": "a" * 64})
+    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": 5000, "sha256": "a" * 64, "location": "keep"})
     assert r.status_code == 413
 
 
@@ -171,3 +171,9 @@ def test_photosync_sidecar_reread_keeps_human_edits(ute, state):
     d = ute.get(f"/api/photo/{pid}").json()
     assert d["title"] == {"de": "Mein Titel", "en": "AI title"}
     assert d["description"]["en"] == "AI text" and d["people"] == ["Ute"] and d["status"] == "ready"
+
+
+def test_location_choice_is_required(ute):
+    data = jpeg_bytes((3, 1, 4))
+    r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+    assert r.status_code == 400 and r.json()["error"] == "location_required"

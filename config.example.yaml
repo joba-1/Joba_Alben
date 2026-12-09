@@ -40,7 +40,7 @@ upload:
   max_photos: 400
   max_file_mb: 60
   chunk_mb: 1                        # small chunks: a pause or a dropped line loses at most this much
-  default_location: remove           # pre-selected choice in the upload dialog: keep | remove
+  default_location: ""                 # "" = uploader must choose keep/remove (no preselection); or keep | remove
 
 photosync:                           # AI titles/descriptions, faces, places for uploads (spec-upload §4)
   enabled: true

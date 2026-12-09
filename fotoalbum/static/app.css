@@ -257,3 +257,5 @@ label.radio input { width: auto; margin-top: .35em; }
 .comment .msg-tools { justify-self: end; }
 @media (min-width: 1000px) { body.chat-open main { margin-right: 340px; } body.chat-open .uqueue { right: 352px; } }
 @media (max-width: 999px) { .chatpanel { top: auto; height: 55vh; height: 55svh; width: 100%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; } }
+.upload-dialog fieldset.need { border-color: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 30%, transparent); }
+dialog.modal h2:focus { outline: none; }

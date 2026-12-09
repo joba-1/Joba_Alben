@@ -58,6 +58,8 @@ class Uploads:
         if size > u["max_file_mb"] * 1024 * 1024:
             raise UploadError("too_large", 413)
         loc = d.get("location") if d.get("location") in ("keep", "remove") else u["default_location"]
+        if loc not in ("keep", "remove"):
+            raise UploadError("location_required")  # the uploader must decide (spec-upload §1)
         note = str(d.get("note", ""))[:300]
         batch = str(d.get("batch", ""))[:40]
         now = time.time()

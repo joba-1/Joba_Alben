@@ -15,8 +15,8 @@
 - The number of files and their total size.
 - How many of them are already in the album; these are skipped (§2.1).
 - How many would exceed the limit.
-- The **location choice**: "Keep location (shown to the group)" or "Remove location", with
-  remove as the default.
+- The **location choice**: "Keep location (shown to the group)" or "Remove location". Neither is
+  preselected, and the upload starts only after the uploader has chosen.
 - An optional note per upload, e.g. "Day 3, Camargue", which is passed to PhotoSync as
   context.
 

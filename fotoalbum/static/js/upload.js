@@ -94,14 +94,20 @@ export class Uploader {
       h('p', {}, h('b', { text: `${ok.length} ${t('photos')}` }), ` · ${fmtBytes(total)}`),
       skipped ? h('p', { class: 'small muted', text: `${skipped} ${t('notImagesSkipped')}` }) : null,
       tooBig.length ? h('p', { class: 'small error', text: `${tooBig.length} ${t('tooBigSkipped')} (> ${boot.upload.max_file_mb} MB)` }) : null,
-      h('fieldset', {}, h('legend', { text: t('location') }),
+      h('fieldset', { onchange: (e) => e.currentTarget.classList.remove('need') }, h('legend', { text: t('location') + ' – ' + t('pleaseChoose') }),
         radio('remove', t('locRemove'), t('locRemoveHint')),
         radio('keep', t('locKeep'), t('locKeepHint'))),
       h('label', {}, t('uploadNote'), note),
       h('p', { class: 'small muted', text: t('uploadLimitHint').replace('{n}', boot.upload.max_photos) }));
-    const r = await modal(t('uploadTitle'), form, [{ label: t('cancel'), value: 'no' }, { label: t('startUpload'), value: 'yes', primary: true }]);
+    const fs = form.querySelector('fieldset');
+    const r = await modal(t('uploadTitle'), form, [{ label: t('cancel'), value: 'no' }, { label: t('startUpload'), value: 'yes', primary: true,
+      onclick: (e) => {  // no preselection: the uploader must choose (decision Q5)
+        if (!form.querySelector('input[name=loc]:checked')) { e.preventDefault(); fs.classList.add('need'); fs.querySelector('input').focus(); }
+      } }]);
     if (r !== 'yes' || !ok.length) return;
-    const loc = form.querySelector('input[name=loc]:checked').value;
+    const picked = form.querySelector('input[name=loc]:checked');
+    if (!picked) return;
+    const loc = picked.value;
     this.batch = Math.random().toString(36).slice(2, 10);
     const opts = { location: loc, note: note.value.trim(), batch: this.batch };
     for (const f of ok) this.items.push(new Item(f, opts));

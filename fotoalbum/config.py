@@ -40,7 +40,7 @@ DEFAULTS: dict[str, Any] = {
         "codes_global_day": 100,
         "verify_per_ip_hour": 30,
     },
-    "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": "remove"},
+    "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": ""},
     "photosync": {"enabled": False, "cmd": "", "cwd": "", "config": ""},
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
@@ -114,6 +114,8 @@ class Config:
                 raise ValueError(f"invalid user entry: {u!r}")
         if self.raw["instance"].get("visibility") not in ("public", "private"):
             raise ValueError("instance.visibility must be 'public' or 'private'")
+        if self.raw["upload"].get("default_location") not in ("", "keep", "remove"):
+            raise ValueError("upload.default_location must be '', 'keep' or 'remove'")
         rp = self.root_path
         if rp and (not rp.startswith("/") or rp.endswith("/")):
             raise ValueError("server.root_path must start with '/' and not end with '/'")

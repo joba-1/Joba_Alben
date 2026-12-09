@@ -85,6 +85,10 @@ with sync_playwright() as p:
     fc.value.set_files([str(f) for f in files])
     page.wait_for_selector(".upload-dialog")
     page.screenshot(path=OUT / "upload-dialog.png")
+    assert page.locator("input[name=loc]:checked").count() == 0, "location must not be preselected"
+    page.click("dialog button[value=yes]")           # refused: no choice yet
+    page.wait_for_selector(".upload-dialog fieldset.need")
+    page.check("input[name=loc][value=remove]")
     page.click("dialog button[value=yes]")
     page.wait_for_selector(".uq-item[data-state=uploading]", timeout=30000)
     page.wait_for_timeout(3000)
@@ -111,6 +115,7 @@ with sync_playwright() as p:
     with page.expect_file_chooser() as fc:
         page.click("dialog button[value=files]")
     fc.value.set_files([str(files[0])])
+    page.check("input[name=loc][value=keep]")
     page.click("dialog button[value=yes]")
     page.wait_for_selector(".uq-item[data-state=duplicate]", timeout=20000)
     print("duplicate detected")

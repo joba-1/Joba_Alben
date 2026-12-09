@@ -69,7 +69,7 @@ export function modal(title, content, buttons = []) {
   return new Promise(resolve => {
     const dlg = h('dialog', { class: 'modal' });
     const form = h('form', { method: 'dialog' },
-      h('h2', { text: title }), content,
+      h('h2', { text: title, tabindex: '-1', autofocus: true }), content,  // focus the title: nothing looks preselected, no phone keyboard
       h('div', { class: 'actions' }, buttons.map(b => h('button', {
         value: b.value, class: b.primary ? 'primary' : '', type: b.submit === false ? 'button' : 'submit',
         onclick: b.onclick,
