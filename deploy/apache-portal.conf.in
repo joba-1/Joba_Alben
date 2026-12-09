@@ -2,7 +2,8 @@
 # Only these two paths, so the portal can never shadow an album (/album/<album>/).
 # Must NOT be behind a single-sign-on / auth proxy: the portal authenticates itself.
 RedirectMatch permanent ^/album$ /album/
-ProxyPassMatch   ^/album/$ http://127.0.0.1:@PORT@/
+# ProxyPassMatch appends the request path unless the target uses a back-reference: () + $1 = "/"
+ProxyPassMatch   ^/album/()$ http://127.0.0.1:@PORT@/$1
 ProxyPass        /album/_/ http://127.0.0.1:@PORT@/_/
 ProxyPassReverse /album/_/ http://127.0.0.1:@PORT@/_/
 <LocationMatch "^/album/(_/.*)?$">
