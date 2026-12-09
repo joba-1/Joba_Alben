@@ -25,13 +25,16 @@ from .worker import Worker
 
 log = logging.getLogger("fotoalbum.redescribe")
 TEXT_SECTIONS = re.compile(r"## (Title|Description|Titel|Beschreibung)\b")
+GERMAN_SECTIONS = re.compile(r"## (Titel|Beschreibung)\b")
 
 
-def strip_texts(sidecar: str, context: str) -> str:
+def strip_texts(sidecar: str, context: str, translate_only: bool = False) -> str:
+    """Drop the texts PhotoSync shall regenerate: all of them, or only the German ones."""
+    drop = GERMAN_SECTIONS if translate_only else TEXT_SECTIONS
     parts = re.split(r"(?m)^(?=## )", sidecar)
     kept, had_ctx = [], False
     for p in parts:
-        if TEXT_SECTIONS.match(p):
+        if drop.match(p):
             continue
         if p.startswith("## Context"):
             own = p[len("## Context"):].strip()
@@ -43,7 +46,8 @@ def strip_texts(sidecar: str, context: str) -> str:
     return "".join(kept)
 
 
-def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, keep_tmp: bool = False) -> int:
+def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, keep_tmp: bool = False,
+               translate_only: bool = False) -> int:
     ps = cfg["photosync"]
     if not ps.get("config") or not ps.get("cmd"):
         raise SystemExit("photosync.cmd / photosync.config not configured")
@@ -62,13 +66,14 @@ def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, ke
         shutil.copyfile(src, dst)
         sc = src.with_name(src.name + ".txt")
         old = sc.read_text(encoding="utf-8") if sc.exists() else f"## File\n\n{r['rel_path']}\n\n"
-        dst.with_name(dst.name + ".txt").write_text(strip_texts(old, ctx), encoding="utf-8")
+        dst.with_name(dst.name + ".txt").write_text(strip_texts(old, ctx, translate_only), encoding="utf-8")
     conf = yaml.safe_load(Path(ps["config"]).read_text(encoding="utf-8"))
     conf["source"] = str(tmp)
     conf["targets"] = {"image": str(tmp), "video": str(tmp), "audio": str(tmp)}
     (tmp / "photo-sync.yaml").write_text(yaml.safe_dump(conf, allow_unicode=True, sort_keys=False), encoding="utf-8")
     base = ps["cmd"] if isinstance(ps["cmd"], list) else shlex.split(ps["cmd"])
-    cmd = [*base, "--config", str(tmp / "photo-sync.yaml"), "--describe-missing", "--translate"]
+    phases = ["--translate"] if translate_only else ["--describe-missing", "--translate"]
+    cmd = [*base, "--config", str(tmp / "photo-sync.yaml"), *phases]
     log.info("re-describing %d photo(s): %s", len(rows), " ".join(cmd))
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=6 * 3600, cwd=ps.get("cwd") or None)
     if r.returncode != 0:

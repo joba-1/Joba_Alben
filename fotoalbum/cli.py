@@ -155,7 +155,8 @@ def cmd_redescribe(args) -> None:
     cfg = _cfg(args)
     db = Database(cfg.data_dir / "fotoalbum.sqlite3")
     ids = [int(x) for x in args.photos.split(",")] if args.photos else None
-    print(f"re-described {redescribe(cfg, db, ids, keep_tmp=args.keep_tmp)} photo(s)")
+    n = redescribe(cfg, db, ids, keep_tmp=args.keep_tmp, translate_only=args.translate_only)
+    print(f"{'re-translated' if args.translate_only else 're-described'} {n} photo(s)")
 
 
 def cmd_directory(args) -> None:
@@ -236,6 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("redescribe")
     p.add_argument("--photos", help="comma-separated photo ids (default: all seeded photos)")
     p.add_argument("--keep-tmp", action="store_true")
+    p.add_argument("--translate-only", action="store_true", help="keep the English texts, only redo the German ones")
     p.set_defaults(fn=cmd_redescribe)
     p = sub.add_parser("directory")
     p.add_argument("--config-dir", default="/etc/fotoalbum")

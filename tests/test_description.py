@@ -32,3 +32,9 @@ def test_strip_texts_keeps_facts_and_merges_context():
     out = strip_texts(sc, "Album: Easter trip.")
     assert "Known: Max" in out and "Old" not in out and "Alt" not in out
     assert "## Context\n\nAlbum: Easter trip. Slide from 2024." in out
+
+
+def test_strip_texts_translate_only_keeps_english():
+    sc = "## Title\n\nOld\n\n## Description\n\nOld text\n\n## Titel\n\nAlt\n\n## Beschreibung\n\nAlter Text\n"
+    out = strip_texts(sc, "ctx", translate_only=True)
+    assert "Old text" in out and "Alt" not in out
