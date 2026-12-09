@@ -11,6 +11,6 @@ STAMP=$(date +%F)
 sqlite3 "$DATA/fotoalbum.sqlite3" ".backup '$TARGET/db/fotoalbum-$STAMP.sqlite3'"
 gzip -f "$TARGET/db/fotoalbum-$STAMP.sqlite3"
 find "$TARGET/db" -name 'fotoalbum-*.sqlite3.gz' -mtime +30 -delete
-rsync -a --delete "$DATA/library/" "$TARGET/library/"
+rsync -rlt --delete "$DATA/library/" "$TARGET/library/"   # NFS root squash: no owner/group
 cp "/etc/fotoalbum/$INST.yaml" "$TARGET/config.yaml"
 echo "backup of $INST done -> $TARGET"
