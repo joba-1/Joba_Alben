@@ -38,17 +38,3 @@ def test_strip_texts_translate_only_keeps_english():
     sc = "## Title\n\nOld\n\n## Description\n\nOld text\n\n## Titel\n\nAlt\n\n## Beschreibung\n\nAlter Text\n"
     out = strip_texts(sc, "ctx", translate_only=True)
     assert "Old text" in out and "Alt" not in out
-
-
-def test_directory_page_lists_public_albums_with_version_footer(tmp_path):
-    from joba_alben import __url__, __version__
-    from joba_alben.cli import main
-    (tmp_path / "pub.yaml").write_text("instance: {name: pub, title: 'Öffentlich <b>', visibility: public}\n"
-                                       "server: {root_path: /album/pub}\n", encoding="utf-8")
-    (tmp_path / "priv.yaml").write_text("instance: {name: priv, title: Geheim, visibility: private}\n"
-                                        "server: {root_path: /album/priv}\n", encoding="utf-8")
-    out = tmp_path / "index.html"
-    main(["directory", "--config-dir", str(tmp_path), "--out", str(out)])
-    page = out.read_text(encoding="utf-8")
-    assert "/album/pub/" in page and "Öffentlich &lt;b&gt;" in page and "Geheim" not in page
-    assert f"Joba_Alben {__version__}" in page and __url__ in page

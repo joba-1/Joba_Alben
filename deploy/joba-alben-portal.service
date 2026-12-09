@@ -1,0 +1,24 @@
+# Joba_Alben start page of all albums (config /etc/joba-alben/portal.yaml)
+[Unit]
+Description=Joba_Alben start page
+After=network-online.target postfix.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=joba-alben
+Group=joba-alben
+ExecStart=/usr/local/lib/joba-alben/.venv/bin/joba-alben --config /etc/joba-alben/portal.yaml portal
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/joba-alben
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

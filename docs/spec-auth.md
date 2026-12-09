@@ -14,8 +14,9 @@
    address is invited, a code is on its way"), whether the address is listed or not.
 2. **Send the code.** For a listed address the server creates a **6-digit code**, stores only
    its hash with `expires = now + 10 min`, `attempts_left = 5`, `used = false`, and mails it.
-   The mail includes the code, the device or browser name and the time, and says: *"Never pass
-   this code on. If you did not just try to log in, ignore this mail."*
+   The mail includes the code, the device or browser name and the time, and says: *"If you did
+   not just try to log in, ignore this mail."* (An explicit "never pass this code on" was removed
+   at the owner's request as patronising: that is self-evident.)
 3. **Enter the code.** The user types the code into the same browser tab. The code is compared
    in constant time. Five failures kill the code, and a new code invalidates the old one.
 4. **Choose remember.** There is a checkbox **"Stay logged in on this device"**, pre-ticked,
@@ -74,6 +75,22 @@ without logging in by itself, can be added later.
 - **Safety:** only addresses on the allowlist can be invited, and the mail contains no code or
   token. Logging in still needs the code mail, so a forwarded invitation alone grants nothing.
 
+## 3c. One login for all albums
+
+- **Shared state:** login codes and device sessions live in one database per server
+  (`/var/lib/joba-alben/shared.sqlite3`); emails are stored as mailbox keys (lower case,
+  gmail/googlemail folded). The cookie `ja_session` has `Path=/album/`, so it reaches the start
+  page and every album.
+- **Where you can log in:** on the start page (any address on any album's list) or in an album
+  (its own list). Either way the session is valid everywhere.
+- **Access stays per album:** every request checks the album's own allowlist. A logged-in person
+  who is not on the list gets "not invited to this album" (403). Removing someone from one album
+  closes only that album; it no longer logs them out.
+- **Trade-off:** a stolen device cookie opens all albums of that person, not just one. The
+  device list (start page → my devices), revoking, the new-device mail and the absolute cap
+  remain the controls.
+- **Admin CLI:** `devices` and `revoke` work on the shared database, i.e. for all albums.
+
 ## 4. Rate limits (anti-abuse, protects the Gmail relay)
 
 | Scope | Limit |
@@ -89,7 +106,7 @@ without logging in by itself, can be added later.
 | # | Loophole | Severity | Mitigation |
 |---|---|---|---|
 | R1 | **The mailbox is the key.** Anyone who can read an invited mailbox can log in: a hacked account, a shared family mailbox, an auto-forward rule, a partner with the phone PIN. Your security equals the weakest invited mailbox. | Inherent | New-device mail (the real owner notices a stranger's login). Device list. Admin revoke. Accept the risk. |
-| R2 | **Code phishing.** An attacker requests a code for a trusted user and asks them "please read me the code" (fake support, chat). Trusted people are exactly who fall for this. | Medium | Mail text warns explicitly. The code is useless after 10 min. The new-device mail follows. |
+| R2 | **Code phishing.** An attacker requests a code for a trusted user and asks them "please read me the code" (fake support, chat). Trusted people are exactly who fall for this. | Medium | The code is only useful together with the request on the attacker's device and only for 10 minutes; the new-device mail follows. The code is useless after 10 min. The new-device mail follows. |
 | R3 | **Cookie theft.** An unlocked or stolen phone, info-stealer malware, or a forgotten untick on a shared PC. Because the cookie slides, a stolen cookie that is *used* stays valid. | Medium | Absolute cap of 365 days. Device list with revoke. "Last used/place" lets users spot strangers. Optional (Q): show *all* active devices to the admin. |
 | R4 | **Image URLs as a side door.** Images served as static files without an auth check would be readable by anyone who gets a URL from a forwarded link, browser history or a proxy log. | High if wrong | **Every** image and download request is checked by the app. Responses are `Cache-Control: private`. URLs contain a content hash, not a guessable ID. |
 | R5 | **Same origin as the other apps** (decision Q4: a path on the site's main HTTPS host). Every other web app on that host shares the origin. An XSS hole in *any* of them can use the album with the visitor's cookie: script on the same origin can `fetch()` album pages and read the responses. The cookie `Path` does not protect against this. | Medium (accepted) | CSRF token plus a strict `Origin` check stop cross-*site* attacks, but not same-origin script. That residual risk is accepted with Q4. It only matters for visitors who use the other apps too, which mostly means the admin. If it ever matters, move the album to its own port or subdomain; only the config and the vHost change. |
@@ -99,7 +116,7 @@ without logging in by itself, can be added later.
 | R9 | **Trusted users can still pass content on.** Downloads are originals with EXIF incl. **GPS** (home location!). Screenshots can't be prevented. | Accept | Q5: optional GPS strip on download, per album. Stating the house rule in the UI ("private album, please don't share") is the realistic control. |
 | R10 | **Vandalism or mistakes in a shared arrangement.** A compromised account or a slip of the finger can reorder or delete text for everyone. | Low | Full arrangement log, undo, text versions, and admin rollback. Nothing is destructive. |
 | R11 | **Stored XSS** via descriptions, chat or page titles. | High if wrong | Plain text only, Jinja autoescape, `textContent` in JS, and a strict CSP: `default-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'`. |
-| R13 | **The public directory reveals album titles** and that an album exists. | Accepted | Titles and blurbs only; no photos, member names or counts. Private albums are not listed. |
+| R13 | **The start page reveals the titles of public albums** and that an album exists. | Accepted | Titles and blurbs only; no photos, member names or counts. Private albums are not listed. |
 | R14 | **Spam through the request form.** | Low | Honeypot, signed timing token, rate limits. Mail goes only to the admin. |
 | R12 | **Email address forms.** Case and plus-addressing (`Anna@` vs `anna+x@`) could slip past the allowlist or create duplicate identities. | Low | Lower-case comparison. `@gmail.com` and `@googlemail.com` count as the same mailbox (owner decision 2026-12-09), silently, in both directions. Sessions, ownership and rate limits always use the address as written in the config. Nothing else is normalised: plus tags and dots must match an entry exactly. |
 

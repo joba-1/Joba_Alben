@@ -214,14 +214,57 @@ CREATE TABLE invitation (
 );
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]
+# v5: login codes and sessions moved to the shared database of all albums
+SCHEMA_V5 = """
+DROP TABLE login_code;
+DROP TABLE session;
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+
+# The shared database of all albums on one server (/var/lib/joba-alben/shared.sqlite3): login
+# codes and device sessions, so one login is valid for every album (docs/spec-auth.md §3c).
+# Emails are stored as mailbox keys (lower case, gmail/googlemail folded).
+SHARED_V1 = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE login_code (
+  id            INTEGER PRIMARY KEY,
+  email         TEXT NOT NULL,
+  code_hash     TEXT NOT NULL,
+  created_at    REAL NOT NULL,
+  expires_at    REAL NOT NULL,
+  attempts_left INTEGER NOT NULL,
+  used_at       REAL,
+  ip            TEXT,
+  ua            TEXT
+);
+CREATE INDEX lc_email ON login_code(email, created_at);
+CREATE INDEX lc_ip ON login_code(ip, created_at);
+CREATE TABLE session (
+  id                  INTEGER PRIMARY KEY,
+  email               TEXT NOT NULL,
+  token_hash          TEXT NOT NULL UNIQUE,
+  csrf                TEXT NOT NULL,
+  remember            INTEGER NOT NULL,
+  created_at          REAL NOT NULL,
+  last_seen_at        REAL NOT NULL,
+  expires_at          REAL NOT NULL,
+  absolute_expires_at REAL NOT NULL,
+  ua                  TEXT,
+  ip_last             TEXT
+);
+CREATE INDEX session_email ON session(email);
+"""
+
+SHARED_MIGRATIONS: list[str] = [SHARED_V1]
 
 
 class Database:
     """One connection per thread; WAL lets the web loop and the worker coexist."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, migrations: list[str] | None = None):
         self.path = Path(path)
+        self.migrations = MIGRATIONS if migrations is None else migrations
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
         self._write_lock = threading.RLock()
@@ -247,7 +290,7 @@ class Database:
         c = self._connect()
         try:
             cur = c.execute("PRAGMA user_version").fetchone()[0]
-            for i, sql in enumerate(MIGRATIONS[cur:], start=cur + 1):
+            for i, sql in enumerate(self.migrations[cur:], start=cur + 1):
                 c.executescript("BEGIN;" + sql + f"; PRAGMA user_version={i}; COMMIT;")
         finally:
             c.close()

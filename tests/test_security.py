@@ -67,7 +67,7 @@ def test_forwarded_for_only_from_trusted_proxy(client, state):
     # TestClient peer is "testclient": not trusted, so X-Forwarded-For must be ignored
     client.post("/login/code", data={"email": "ute@example.org"},
                 headers={"Origin": ORIGIN, "X-Forwarded-For": "1.2.3.4"})
-    assert state.db.q1("SELECT ip FROM login_code ORDER BY id DESC LIMIT 1")["ip"] != "1.2.3.4"
+    assert state.sdb.q1("SELECT ip FROM login_code ORDER BY id DESC LIMIT 1")["ip"] != "1.2.3.4"
 
 
 def test_security_headers(client):

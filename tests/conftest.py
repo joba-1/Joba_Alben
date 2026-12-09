@@ -96,7 +96,7 @@ def login(client: TestClient, state: AppState, email: str, remember: bool = True
         data["remember"] = "1"
     r = client.post("/login/verify", data=data, headers={"Origin": ORIGIN}, follow_redirects=False)
     assert r.status_code == 303, r.text
-    row = state.db.q1("SELECT csrf FROM session ORDER BY id DESC LIMIT 1")
+    row = state.sdb.q1("SELECT csrf FROM session ORDER BY id DESC LIMIT 1")
     return row["csrf"]
 
 

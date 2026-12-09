@@ -121,11 +121,14 @@ class App {
     const fb = h('button', { class: 'hbtn', title: t('feedback'), onclick: () => this.feedback() }, h('span', { text: '💬' }), h('span', { class: 'lbl', text: t('feedback') }));
     const me = h('button', { class: 'hbtn', title: t('me'), onclick: () => this.navigate('/me') }, h('span', { text: '👤' }), h('span', { class: 'lbl', text: this.me.name }));
     this.status = h('span', { class: 'conn', title: '' });
+    const home = boot.portal_url && boot.portal_url !== u('/')
+      ? h('a', { class: 'hbtn home', href: boot.portal_url, title: t('allAlbums') }, h('span', { text: '⌂' }), h('span', { class: 'lbl', text: t('allAlbums') }))
+      : null;
     return h('header', { class: 'top' },
       this.btnBack,
       h('a', { class: 'brand', href: u('/'), onclick: (e) => { e.preventDefault(); this.navigate('/'); } },
         h('img', { src: u('/static/logo.svg'), alt: '', width: 28, height: 28 }), h('span', { class: 'lbl', text: boot.title })),
-      h('span', { class: 'grow' }), this.status, this.btnLive, up, this.btnArrange, fb, me);
+      h('span', { class: 'grow' }), this.status, home, this.btnLive, up, this.btnArrange, fb, me);
   }
 
   updateHeader() {

@@ -14,6 +14,7 @@ def test_invite_everyone_once(cfg, state):
     assert set(sent) == {"ute@example.org", "bea@example.org"}
     body = sent["ute@example.org"].get_content()
     assert album_url(cfg) in body and "Hallo Ute" in body and "6-stelligen Code" in body
+    assert "Alle deine Alben findest du unter http://testserver/" in body
     assert sent["ute@example.org"]["Reply-To"] == "admin@example.org"
     assert targets(cfg, state.db, None, False) == []          # second run: nobody
     assert len(targets(cfg, state.db, None, True)) == 2       # --resend

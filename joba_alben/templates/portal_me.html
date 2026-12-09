@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set de = lang == 'de' %}
+{% block bodyclass %}plain{% endblock %}
+{% block body %}
+<main class="card me">
+  <p><a href="{{ url('/') }}">← {{ 'Alle Alben' if de else 'All albums' }}</a></p>
+  <h1>{{ s.user.name if s.user else s.email }}</h1>
+  <p class="muted">{{ s.email }}</p>
+  <h2>{{ 'Meine Geräte' if de else 'My devices' }}</h2>
+  <p class="small muted">{{ 'Die Anmeldung gilt für alle deine Alben.' if de else 'The login is valid for all your albums.' }}</p>
+  <ul class="devices">
+    {% for d in devices %}
+      <li><div><b>{{ d.ua[:60] if d.ua else '?' }}</b>{% if d.current %} <span class="chip">{{ 'dieses Gerät' if de else 'this device' }}</span>{% endif %}</div>
+        <div class="small muted">{{ 'zuletzt' if de else 'last used' }} {{ d.last }} · {{ ('bleibt angemeldet' if de else 'stays logged in') if d.remember else ('nur bis Browser-Ende' if de else 'until browser closes') }}</div>
+        {% if not d.current %}<form method="post" action="{{ url('/devices/' ~ d.id ~ '/logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ 'Abmelden' if de else 'Log out' }}</button></form>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url('/logout') }}"><button class="primary" type="submit">{{ 'Auf diesem Gerät abmelden' if de else 'Log out on this device' }}</button></form>
+</main>
+{% endblock %}

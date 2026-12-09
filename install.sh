@@ -1,31 +1,30 @@
 #!/usr/bin/env bash
 # Joba_Alben: install / update one album instance (docs/admin.md). Idempotent.
 #
-#   sudo ./install.sh <instance> [port]      e.g. sudo ./install.sh summer-2024 8127
+#   sudo ./install.sh <album> [port]      e.g. sudo ./install.sh summer-2024 8129
+#   sudo ./install.sh portal [port]       the start page of all albums, e.g. port 8128
 #
 # Installs code + uv venv to /usr/local/lib/joba-alben (shared by all instances),
 # the service user `joba-alben`, /etc/joba-alben/<instance>.yaml (created from the example on
 # the first run, which then stops so you can edit it), the generated PhotoSync config, data dir, systemd units, the
-# Apache location file and the /album/ directory page. Apache is not reloaded
+# Apache location file. `install.sh portal` sets up the start page instead. Apache is not reloaded
 # automatically (a reload may disturb other sites on the same server).
 #
 # Site-specific paths come from /etc/joba-alben/install.env (optional, KEY=value):
 #   APACHE_CONF_DIR   where Apache includes extra config  (default: none -> files are only
 #                     written to /etc/joba-alben/apache/ for you to include)
-#   DOCROOT           web root for the /album/ directory page  (default /srv/www/htdocs)
 #   BACKUP_DIR        backup target, one subdirectory per instance  (default /var/backups/joba-alben)
 #   PHOTOSYNC_CONFIG  PhotoSync's system config   (default /etc/photo-sync/config.yaml)
 #   PHOTOSYNC_STATE   PhotoSync service home with the face models (default /var/lib/photo-sync)
 set -euo pipefail
 [ -f /etc/joba-alben/install.env ] && . /etc/joba-alben/install.env
 APACHE_CONF_DIR=${APACHE_CONF_DIR:-}
-DOCROOT=${DOCROOT:-/srv/www/htdocs}
 PHOTOSYNC_CONFIG=${PHOTOSYNC_CONFIG:-/etc/photo-sync/config.yaml}
 PHOTOSYNC_STATE=${PHOTOSYNC_STATE:-/var/lib/photo-sync}
 
-INST=${1:?usage: sudo ./install.sh <instance> [port]}
+INST=${1:?usage: sudo ./install.sh <album>|portal [port]}
 PORT=${2:-8127}
-[[ $INST =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || { echo "bad instance name" >&2; exit 1; }
+[[ $INST =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || { echo "bad album name" >&2; exit 1; }
 PREFIX=/usr/local/lib/joba-alben
 ETC=/etc/joba-alben
 STATE=/var/lib/joba-alben
@@ -61,6 +60,31 @@ if command -v semanage >/dev/null; then   # SELinux: label the venv binaries so 
     semanage fcontext -a -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?" 2>/dev/null ||
         semanage fcontext -m -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?"
     restorecon -R "$PREFIX/.venv/bin" "$UVPY" || true
+fi
+
+if [ "$INST" = portal ]; then
+    log "4) start page: $ETC/portal.yaml"
+    if [ ! -f "$ETC/portal.yaml" ]; then
+        sed -e "s/port: 8128/port: $PORT/" "$SRC/portal.example.yaml" > "$ETC/portal.yaml"
+        chmod 640 "$ETC/portal.yaml"; chgrp $APP_USER "$ETC/portal.yaml"
+        log "   created $ETC/portal.yaml from the example. Edit it (public_origin, admin, mail.from), then run this again."
+        exit 0
+    fi
+    install -m 644 "$SRC/deploy/joba-alben-portal.service" /etc/systemd/system/joba-alben-portal.service
+    systemctl daemon-reload
+    systemctl enable joba-alben-portal.service
+    systemctl restart joba-alben-portal.service
+    OUT=${APACHE_CONF_DIR:-$ETC/apache}
+    install -d "$OUT"
+    sed -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-portal.conf.in" > "$OUT/joba-alben-portal.conf"
+    if [ -n "$APACHE_CONF_DIR" ]; then
+        apachectl configtest && log "   apache config OK - activate with: sudo systemctl reload apache2"
+    else
+        log "   include $OUT/*.conf in your HTTPS vhost (or set APACHE_CONF_DIR), then reload Apache"
+    fi
+    sleep 2
+    curl -sf "http://127.0.0.1:$PORT/_/healthz" && echo && log "joba-alben-portal is up"
+    exit 0
 fi
 
 log "4) config $ETC/$INST.yaml"
@@ -110,21 +134,18 @@ else
 fi
 
 log "6) systemd units"
-for u in joba-alben@.service joba-alben-backup@.service joba-alben-backup@.timer joba-alben-directory.path joba-alben-directory.service; do
+for u in joba-alben@.service joba-alben-backup@.service joba-alben-backup@.timer; do
     install -m 644 "$SRC/deploy/$u" /etc/systemd/system/$u
 done
 systemctl daemon-reload
-systemctl enable --now joba-alben-directory.path "joba-alben-backup@$INST.timer"
+systemctl enable --now "joba-alben-backup@$INST.timer"
 systemctl enable "joba-alben@$INST.service"
 systemctl restart "joba-alben@$INST.service"
 
-log "7) Apache config + /album/ directory page (reload Apache yourself)"
+log "7) Apache config (reload Apache yourself)"
 OUT=${APACHE_CONF_DIR:-$ETC/apache}
 install -d "$OUT"
 sed -e "s/@INSTANCE@/$INST/g" -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-location.conf.in" > "$OUT/joba-alben-$INST.conf"
-sed -e "s|@DOCROOT@|$DOCROOT|g" "$SRC/deploy/apache-directory.conf" > "$OUT/joba-alben-directory.conf"
-install -d -m 755 "$DOCROOT/album"
-systemctl start joba-alben-directory.service
 if [ -n "$APACHE_CONF_DIR" ]; then
     apachectl configtest && log "   apache config OK - activate with: sudo systemctl reload apache2"
 else
@@ -133,3 +154,4 @@ fi
 
 sleep 2
 curl -sf "http://127.0.0.1:$PORT/healthz" && echo && log "joba-alben@$INST is up"
+systemctl is-active --quiet joba-alben-portal.service || log "no start page yet: sudo ./install.sh portal 8128"

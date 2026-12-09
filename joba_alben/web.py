@@ -20,8 +20,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import __version__, album, media
 from .auth import Auth, RateLimiter, Session
-from .config import Config
-from .db import Database
+from .config import SESSION_COOKIE, Config, mailbox_key
+from .db import SHARED_MIGRATIONS, Database
 from .hub import Client, Hub
 from .live import Live
 from .mailer import Mailer
@@ -51,8 +51,10 @@ class AppState:
     def __init__(self, cfg: Config, db: Database | None = None, mailer: Mailer | None = None):
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
+        self.sdb = Database(cfg.shared_db_path, SHARED_MIGRATIONS)   # sessions of all albums
         self.mailer = mailer or Mailer(cfg)
-        self.auth = Auth(cfg, self.db, self.mailer, _secret(self.db))
+        self.auth = Auth(lambda: cfg["auth"], self.sdb, self.mailer, _secret(self.db), cfg.user,
+                         cfg["instance"]["title"], cfg["admin"].get("name"))
         self.limiter = RateLimiter()
         self.hub = Hub()
         self.live = Live(self.db, self.hub, self.names)
@@ -70,6 +72,35 @@ def client_ip(request_or_ws, cfg: Config) -> str:
         if xff:
             return xff.split(",")[-1].strip()[:64]
     return peer
+
+
+def add_security(app: FastAPI, cfg: Config) -> None:
+    """Origin check on state-changing requests and security headers (spec-auth R5, R11)."""
+    origin = cfg["server"]["public_origin"].rstrip("/")
+
+    class Security(BaseHTTPMiddleware):
+        async def dispatch(self, request: Request, call_next):
+            cfg.reload_if_changed()
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                o = request.headers.get("origin")
+                if o is None:
+                    ref = request.headers.get("referer", "")
+                    o = "/".join(ref.split("/")[:3]) if ref else None
+                if o != origin:
+                    return JSONResponse({"error": "bad_origin"}, status_code=403)
+            resp = await call_next(request)
+            h = resp.headers
+            h.setdefault("Content-Security-Policy", CSP)
+            h.setdefault("X-Content-Type-Options", "nosniff")
+            h.setdefault("Referrer-Policy", "same-origin")
+            h.setdefault("X-Frame-Options", "DENY")
+            h.setdefault("X-Robots-Tag", "noindex, nofollow")
+            h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            if "cache-control" not in h:
+                h["Cache-Control"] = "no-cache"
+            return resp
+
+    app.add_middleware(Security)
 
 
 def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = True) -> FastAPI:
@@ -96,7 +127,8 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     app.state.fa = st
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     root = cfg.root_path
-    cookie_path = (root or "") + "/"
+    cookie_path = cfg.cookie_path                 # shared by all albums under the portal
+    portal_url = (cfg.portal_root or "") + "/"
     origin = cfg["server"]["public_origin"].rstrip("/")
 
     def url(path: str) -> str:
@@ -104,30 +136,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     templates.env.globals.update(url=url, version=__version__)
 
-    # ------------------------------------------------------------ middleware
-    class Security(BaseHTTPMiddleware):
-        async def dispatch(self, request: Request, call_next):
-            cfg.reload_if_changed()
-            if request.method not in ("GET", "HEAD", "OPTIONS"):
-                o = request.headers.get("origin")
-                if o is None:
-                    ref = request.headers.get("referer", "")
-                    o = "/".join(ref.split("/")[:3]) if ref else None
-                if o != origin:
-                    return JSONResponse({"error": "bad_origin"}, status_code=403)
-            resp = await call_next(request)
-            h = resp.headers
-            h.setdefault("Content-Security-Policy", CSP)
-            h.setdefault("X-Content-Type-Options", "nosniff")
-            h.setdefault("Referrer-Policy", "same-origin")
-            h.setdefault("X-Frame-Options", "DENY")
-            h.setdefault("X-Robots-Tag", "noindex, nofollow")
-            h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-            if "cache-control" not in h:
-                h["Cache-Control"] = "no-cache"
-            return resp
-
-    app.add_middleware(Security)
+    add_security(app, cfg)
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     # ------------------------------------------------------------ helpers
@@ -135,14 +144,16 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         s = getattr(request.state, "fa_session", None)
         if s is not None:
             return s
-        token = request.cookies.get(cfg.cookie_name)
+        token = request.cookies.get(SESSION_COOKIE)
         s, renewed = st.auth.resolve(token, client_ip(request, cfg))
+        if s:
+            s.user = cfg.user(s.email)   # None: logged in, but not a member of this album
         request.state.fa_session = s
         request.state.fa_renew = (token, renewed)
         return s
 
     def set_cookie(resp: Response, token: str, max_age: int | None) -> None:
-        resp.set_cookie(cfg.cookie_name, token, max_age=max_age, path=cookie_path, httponly=True,
+        resp.set_cookie(SESSION_COOKIE, token, max_age=max_age, path=cookie_path, httponly=True,
                         secure=bool(cfg["server"]["cookie_secure"]), samesite="lax")
 
     def finish(request: Request, resp: Response) -> Response:
@@ -155,6 +166,8 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         s = session_of(request)
         if not s:
             raise HTTPException(401, "login required")
+        if not s.user:
+            raise HTTPException(403, "no access to this album")
         return s
 
     def need_csrf(request: Request, s: Session) -> None:
@@ -184,7 +197,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     def page_ctx(request: Request, **kw) -> dict:
         return {"request": request, "title": cfg["instance"]["title"], "lang": lang_of(request),
-                "public": cfg.is_public, "admin_name": cfg["admin"].get("name") or "Admin", **kw}
+                "public": cfg.is_public, "admin_name": cfg["admin"].get("name") or "Admin", "portal_url": portal_url, **kw}
 
     # ------------------------------------------------------------ login
     @app.get("/healthz")
@@ -193,7 +206,8 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
-        if session_of(request):
+        s = session_of(request)
+        if s and s.user:
             return RedirectResponse(url("/"), status_code=303)
         return templates.TemplateResponse(request, "login.html", page_ctx(request, step="email"))
 
@@ -248,7 +262,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         if s:
             st.auth.revoke_session(s.id)
             await st.hub.kick_session(s.id)
-        resp.delete_cookie(cfg.cookie_name, path=cookie_path)
+        resp.delete_cookie(SESSION_COOKIE, path=cookie_path)
         resp.headers["Clear-Site-Data"] = '"cache"'
         return resp
 
@@ -298,7 +312,10 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         s = session_of(request)
         if not s:
             return RedirectResponse(url("/login"), status_code=303)
-        boot = {"root": root, "csrf": s.csrf, "me": {"email": s.user.email, "name": s.user.name,
+        if not s.user:   # logged in for other albums, but not on this album's list
+            resp = templates.TemplateResponse(request, "no_access.html", page_ctx(request), status_code=403)
+            return finish(request, resp)
+        boot = {"root": root, "csrf": s.csrf, "portal_url": portal_url, "me": {"email": s.user.email, "name": s.user.name,
                 "admin": s.user.is_admin}, "lang": lang_of(request), "title": cfg["instance"]["title"],
                 "version": __version__, "admin_name": cfg["admin"].get("name") or "Admin", "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")}}
         resp = templates.TemplateResponse(request, "app.html", page_ctx(request, boot=json.dumps(boot).replace("<", "\\u003c")))
@@ -426,7 +443,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     @app.get("/api/me")
     def api_me(request: Request):
         s = need(request)
-        devs = st.auth.devices(s.user.email)
+        devs = st.auth.devices(s.email)
         for d in devs:
             d["current"] = d["id"] == s.id
         return {"email": s.user.email, "name": s.user.name, "admin": s.user.is_admin, "devices": devs}
@@ -435,8 +452,9 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     async def api_device_logout(sid: int, request: Request):
         s = need(request)
         need_csrf(request, s)
-        row = st.db.q1("SELECT email FROM session WHERE id=?", (sid,))
-        if not row or (row["email"] != s.user.email and not s.user.is_admin):
+        owner = st.auth.session_email(sid)
+        # own devices; the album admin may also log out devices of this album's members
+        if not owner or (owner != s.email and not (s.user.is_admin and cfg.user(owner))):
             raise HTTPException(404)
         st.auth.revoke_session(sid)
         await st.hub.kick_session(sid)
@@ -594,10 +612,14 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         if ws.headers.get("origin") != origin:
             await ws.close(code=4403)
             return
-        token = ws.cookies.get(cfg.cookie_name)
+        token = ws.cookies.get(SESSION_COOKIE)
         s, _ = st.auth.resolve(token, client_ip(ws, cfg))
         if not s:
             await ws.close(code=4401)
+            return
+        s.user = cfg.user(s.email)
+        if not s.user:   # not a member of this album
+            await ws.close(code=4403)
             return
         await ws.accept()
         try:
@@ -638,7 +660,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                     break
                 if msg.get("t") == "pong":
                     continue
-                if not cfg.user(s.user.email):  # uninvited meanwhile
+                if not cfg.user(s.email):  # removed from this album's list meanwhile
                     break
                 await st.live.handle(client, msg, s.user.is_admin, st.limiter)
         except WebSocketDisconnect:

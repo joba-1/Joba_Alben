@@ -45,6 +45,8 @@ DEFAULTS: dict[str, Any] = {
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
     "ui": {"default_lang": "de", "photos_per_new_page": 4},
+    # start page of all albums (portal.yaml only)
+    "portal": {"title": "Fotoalben", "intro": "", "albums_dir": "/etc/joba-alben"},
 }
 
 
@@ -57,6 +59,9 @@ def _merge(base: dict, over: dict) -> dict:
             out[k] = v
     return out
 
+
+SESSION_COOKIE = "ja_session"       # one device session for all albums under the portal path
+RESERVED_NAMES = ("_", "portal")    # the portal uses /album/ and /album/_/...
 
 # Domains that are one mailbox: Gmail delivers @googlemail.com and @gmail.com alike.
 DOMAIN_ALIASES = {"googlemail.com": "gmail.com"}
@@ -125,6 +130,8 @@ class Config:
         for u in self.raw.get("users") or []:
             if not isinstance(u, dict) or "@" not in str(u.get("email", "")):
                 raise ValueError(f"invalid user entry: {u!r}")
+        if self.raw.get("_kind") != "portal" and self.raw["instance"].get("name") in RESERVED_NAMES:
+            raise ValueError(f"album name {self.raw['instance']['name']!r} is reserved")
         if self.raw["instance"].get("visibility") not in ("public", "private"):
             raise ValueError("instance.visibility must be 'public' or 'private'")
         if self.raw["upload"].get("default_location") not in ("", "keep", "remove"):
@@ -146,10 +153,31 @@ class Config:
         return Path(self.raw["data"]["dir"]).resolve()
 
     @property
+    def portal_root(self) -> str:
+        """URL prefix of the start page: the parent of an album's root_path ('/album'), or the
+        portal's own root_path."""
+        rp = self.root_path
+        if self.raw.get("_kind") == "portal" or not rp:
+            return rp
+        return rp.rsplit("/", 1)[0]
+
+    @property
+    def cookie_path(self) -> str:
+        return (self.portal_root or "") + "/"
+
+    @property
+    def shared_db_path(self) -> Path:
+        """Login codes and sessions of all albums on this server."""
+        override = (self.raw.get("auth") or {}).get("shared_db")
+        if override:
+            return Path(override)
+        if self.raw.get("_kind") == "portal":
+            return self.data_dir / "shared.sqlite3"
+        return self.data_dir.parent / "shared.sqlite3"
+
+    @property
     def db_path(self) -> Path:
-        """The instance database; an existing file under the pre-1.1 name is still used."""
-        new, old = self.data_dir / "joba-alben.sqlite3", self.data_dir / "fotoalbum.sqlite3"
-        return old if old.exists() and not new.exists() else new
+        return self.data_dir / "joba-alben.sqlite3"
 
     @property
     def instance(self) -> str:
@@ -158,11 +186,6 @@ class Config:
     @property
     def is_public(self) -> bool:
         return self.raw["instance"].get("visibility") == "public"
-
-    @property
-    def cookie_name(self) -> str:
-        safe = "".join(c if c.isalnum() else "_" for c in self.instance)
-        return f"fa_{safe}"
 
     def users(self) -> dict[str, User]:
         """Allowlist keyed by the configured (lower-cased) email. The admin is always included."""

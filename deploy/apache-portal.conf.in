@@ -1,0 +1,11 @@
+# Joba_Alben start page: /album/ and /album/_/... -> 127.0.0.1:@PORT@
+# Only these two paths, so the portal can never shadow an album (/album/<album>/).
+# Must NOT be behind a single-sign-on / auth proxy: the portal authenticates itself.
+RedirectMatch permanent ^/album$ /album/
+ProxyPassMatch   ^/album/$ http://127.0.0.1:@PORT@/
+ProxyPass        /album/_/ http://127.0.0.1:@PORT@/_/
+ProxyPassReverse /album/_/ http://127.0.0.1:@PORT@/_/
+<LocationMatch "^/album/(_/.*)?$">
+    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+    Header always set X-Robots-Tag "noindex, nofollow"
+</LocationMatch>

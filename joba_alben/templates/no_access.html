@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set de = lang == 'de' %}
+{% block bodyclass %}plain{% endblock %}
+{% block body %}
+<main class="card login">
+  <img class="logo" src="{{ url('/static/logo.svg') }}" alt="" width="72" height="72">
+  <h1>{{ title }}</h1>
+  <p>{{ 'Du bist angemeldet, aber für dieses Album nicht eingeladen.' if de else 'You are logged in, but not invited to this album.' }}</p>
+  {% if public %}<p><a href="{{ url('/request-access') }}">{{ 'Zugang anfragen' if de else 'Request access' }}</a></p>{% endif %}
+  <p class="muted small sep"><a href="{{ portal_url }}">{{ '← Alle Alben' if de else '← All albums' }}</a></p>
+</main>
+{% endblock %}

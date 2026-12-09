@@ -76,7 +76,7 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | A2 | **Email code plus device cookie.** The cookie slides for 30 days of inactivity; there is an opt-out for devices that are not the user's own. |
 | A3 | **Own devices.** Users see and log out their own devices. |
 | A4 | **Feedback.** A feedback form is reachable everywhere. It is stored and mailed to the admin, with the context attached. |
-| A5 | **Visibility per album: `public` or `private`.** A public album's **title** is listed on the directory page `/album/`, and its login page offers **"Request access"**: name, email and message, mailed to the admin and stored. A private album is not listed, and its login page shows only the code login. **In both cases the photos and texts are visible only after login**: "public" means *discoverable*, not *open*. |
+| A5 | **Start page and visibility.** `/album/` is the start page of all albums on the server. Not logged in, it lists the **public** albums (title, short text, "request access"). Logged in, it shows **my albums**: every album whose allowlist has the address, private ones included, with cover and photo count, and for an album's admin the members not yet invited and open access requests. Private albums never appear for anybody else. **Photos and texts are visible only to members**: "public" means *discoverable*, not *open*. |
 | A6 | **Invitations.** `joba-alben invite` mails every member on the allowlist who has not been invited yet: link, how the code login works, a short guide. Whoever was accepted after an access request gets the same mail, which answers the request. Each invitation is recorded, so nobody is mailed twice unless asked (`--resend`). |
 
 ## 3. Architecture
@@ -129,9 +129,10 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 - **Ports:** each instance listens on its own port on `127.0.0.1` (default 8127).
 - **Public URL:** `https://<your-domain>/album/<instance>/`, one Apache include file per instance
   (`install.sh` writes it; site-specific paths come from `/etc/joba-alben/install.env`).
+- **One login for all albums:** login codes and device sessions are in `/var/lib/joba-alben/shared.sqlite3`, the session cookie is valid for `/album/`; each album checks its own allowlist on every request (spec-auth §3c).
 - **Configs** live in `/etc/joba-alben/` only (one `<album>.yaml` each, plus the optional
   `install.env`); the git checkout holds the example only.
-- **Directory `/album/`.** A static `index.html` that lists the public instances: title, short text and link. `joba-alben directory` generates it from `/etc/joba-alben/*.yaml`. The install script runs it, and so does a systemd path unit whenever a config changes. Apache serves it as a plain file, so the directory needs no process or port of its own. Access requests are handled by each instance (`POST /album/<instance>/request-access`).
+- **Start page `/album/` (portal).** A small service of its own (`joba-alben portal`, unit `joba-alben-portal`, config `/etc/joba-alben/portal.yaml`). It reads the album configs next to it and serves `/album/` and `/album/_/...` only, so it can never shadow an album. It also offers the login and the device list for all albums.
 - **Backup:** daily `sqlite3 .backup` plus rsync of `library/` (originals and sidecars) to
   `BACKUP_DIR` (e.g. a NAS mount). `derived/` can be regenerated.
 
@@ -191,5 +192,6 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | 0.3 ✔ | Live shows, chat, photo comments. Deployment files (`install.sh`, units, Apache location). |
 | 0.3.x–0.4.x ✔ | First deployment and fixes from the owner's review: full view, dialogs, gmail aliases, presenter as device, album description, describe style, German translation. |
 | 1.0.0 ✔ | First release (2026-12-09): version, author and repository link in the footer of the public `/album/` page. |
+| 1.2.0 ✔ | Start page with one login for all albums (shared sessions, my albums incl. private ones, admin hints); the static directory page is gone. |
 | 1.1.0 ✔ | Renamed to **Joba_Alben** (package `joba_alben`, command `joba-alben`, paths `/etc|/var/lib|/usr/local/lib/joba-alben`); `invite` command; configs only in `/etc/joba-alben/`. |
 | later | Admin web UI (trash, rollback, devices), automatic re-translation of edited texts. |

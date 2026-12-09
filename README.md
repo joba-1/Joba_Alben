@@ -15,8 +15,9 @@ and made for phones as well as wide screens.
   whose messages stay as photo comments.
 - **Access:** only invited email addresses. Login works with a one-time code by mail; after
   that, a device cookie (sliding 30 days) keeps the device logged in. No passwords.
-- **Directory:** albums can be public (title listed, with a "request access" form) or private.
-  Either way, the photos are visible only to invited members.
+- **Start page:** one login for all albums on the server. It shows each person their albums
+  (private ones included) and lists public albums with a "request access" form for everyone
+  else. Photos are visible only to invited members.
 
 One instance serves one album. More albums run as more instances of the same code.
 

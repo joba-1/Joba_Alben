@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import html
 import json
 import logging
 import os
@@ -11,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __author__, __url__, __version__
+from . import __version__  # noqa: F401  (version for --help)
 from .config import Config
 from .db import Database
 
@@ -33,11 +32,18 @@ def cmd_serve(args) -> None:
     cfg = _cfg(args)
     app = create_app(cfg)
     if args.mount and cfg.root_path:
-        # development without Apache: serve under the public prefix directly
+        # development without Apache: serve under the public prefix directly; with --portal also
+        # the start page, in the same process (one origin, like behind Apache)
         from starlette.applications import Starlette
         from starlette.routing import Mount
 
-        app = Starlette(routes=[Mount(cfg.root_path, app=app)], lifespan=app.router.lifespan_context)
+        routes = [Mount(cfg.root_path, app=app)]
+        if args.portal:
+            from .portal import create_portal_app
+
+            pcfg = _portal_cfg(args.portal)
+            routes.append(Mount(pcfg.root_path, app=create_portal_app(pcfg)))
+        app = Starlette(routes=routes, lifespan=app.router.lifespan_context)
     uvicorn.run(app, host=cfg["server"]["host"], port=int(cfg["server"]["port"]), proxy_headers=False,
                 log_level="info", ws_max_size=8192)
 
@@ -76,22 +82,30 @@ def cmd_users(args) -> None:
 
 
 def cmd_devices(args) -> None:
+    """Device sessions (shared by all albums on this server)."""
+    from .config import mailbox_key
+    from .db import SHARED_MIGRATIONS
+
     cfg = _cfg(args)
-    db = Database(cfg.db_path)
+    sdb = Database(cfg.shared_db_path, SHARED_MIGRATIONS)
     sql = "SELECT * FROM session" + (" WHERE email=?" if args.email else "") + " ORDER BY email, last_seen_at DESC"
-    for r in db.q(sql, (args.email.lower(),) if args.email else ()):
+    for r in sdb.q(sql, (mailbox_key(args.email),) if args.email else ()):
         print(f"{r['id']:5} {r['email']:35} {'remember' if r['remember'] else 'session '} "
               f"last {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['last_seen_at']))}  {(r['ua'] or '')[:60]}")
 
 
 def cmd_revoke(args) -> None:
+    """Log out one device (session id) or all devices of an address - for all albums."""
+    from .config import mailbox_key
+    from .db import SHARED_MIGRATIONS
+
     cfg = _cfg(args)
-    db = Database(cfg.db_path)
-    with db.tx() as c:
+    sdb = Database(cfg.shared_db_path, SHARED_MIGRATIONS)
+    with sdb.tx() as c:
         if args.target.isdigit():
             n = c.execute("DELETE FROM session WHERE id=?", (int(args.target),)).rowcount
         else:
-            n = c.execute("DELETE FROM session WHERE email=?", (args.target.lower(),)).rowcount
+            n = c.execute("DELETE FROM session WHERE email=?", (mailbox_key(args.target),)).rowcount
     print(f"revoked {n} session(s)")
 
 
@@ -192,44 +206,19 @@ def cmd_invite(args) -> None:
     print(f"invited {n}: " + ", ".join(u.name for u in users))
 
 
-def cmd_directory(args) -> None:
-    """Write the static /album/ index listing public instances (spec.md §3.2)."""
-    entries = []
-    for p in sorted(Path(args.config_dir).glob("*.yaml")):
-        if p.name.endswith(".photo-sync.yaml"):
-            continue
-        try:
-            c = Config.load(p)
-        except Exception as e:  # a broken config must not break the directory
-            print(f"skip {p}: {e}", file=sys.stderr)
-            continue
-        if c.is_public:
-            entries.append((c["instance"]["title"], c["instance"].get("blurb", ""), c.root_path + "/"))
-    items = "\n".join(
-        f'<li><a href="{html.escape(u)}"><b>{html.escape(t)}</b><span>{html.escape(b)}</span></a></li>'
-        for t, b, u in entries) or "<li class=empty>–</li>"
-    page = f"""<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Fotoalben</title><style>
-body{{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f4f1ea;color:#222}}
-main{{max-width:40rem;margin:0 auto;padding:2rem 1rem}}h1{{font-weight:600}}
-ul{{list-style:none;padding:0}}li a{{display:block;padding:1rem 1.2rem;margin:.6rem 0;background:#fffdf8;
-border-radius:10px;box-shadow:0 1px 4px #0002;text-decoration:none;color:inherit}}
-li a span{{display:block;color:#666;font-size:.9rem}}p{{color:#666}}
-@media (prefers-color-scheme:dark){{body{{background:#1d1c1a;color:#eee}}li a{{background:#2a2926}}li a span,p,footer{{color:#aaa}}}}
-</style></head><body><main><h1>Fotoalben</h1>
-<p>Private Alben – zum Ansehen ist eine Einladung nötig. Wer dazugehört, kann im Album Zugang anfragen.</p>
-<ul>{items}</ul>
-<footer>Joba_Alben {html.escape(__version__)} · {html.escape(__author__)} ·
-<a href="{html.escape(__url__)}" rel="noopener">{html.escape(__url__.removeprefix("https://"))}</a></footer>
-</main></body></html>
-"""
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")
-    tmp.write_text(page, encoding="utf-8")
-    tmp.replace(out)
-    print(f"wrote {out} ({len(entries)} public album(s))")
+def _portal_cfg(path: str | None) -> Config:
+    return Config.load(path or os.environ.get("JOBA_ALBEN_PORTAL") or "/etc/joba-alben/portal.yaml", {"_kind": "portal"})
+
+
+def cmd_portal(args) -> None:
+    """Start page of all albums with the shared login (served at the albums' parent path)."""
+    import uvicorn
+
+    from .portal import create_portal_app
+
+    pcfg = _portal_cfg(args.config)
+    uvicorn.run(create_portal_app(pcfg), host=pcfg["server"]["host"], port=int(pcfg["server"]["port"]),
+                proxy_headers=False, log_level="info")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -240,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("serve")
     p.add_argument("--mount", action="store_true", help="dev: mount the app under server.root_path itself")
+    p.add_argument("--portal", metavar="PORTAL_YAML", help="dev with --mount: also serve the start page")
     p.set_defaults(fn=cmd_serve)
     p = sub.add_parser("import")
     p.add_argument("folder")
@@ -285,10 +275,8 @@ def main(argv: list[str] | None = None) -> None:
                    help="print the template in use; save it as <config dir>/<album>.invite.txt to customise")
     p.add_argument("--default", action="store_true", help="with --show-template: the built-in default")
     p.set_defaults(fn=cmd_invite)
-    p = sub.add_parser("directory")
-    p.add_argument("--config-dir", default="/etc/joba-alben")
-    p.add_argument("--out", default="/srv/www/htdocs/album/index.html")
-    p.set_defaults(fn=cmd_directory)
+    p = sub.add_parser("portal", help="run the start page of all albums (use --config for portal.yaml)")
+    p.set_defaults(fn=cmd_portal)
     args = ap.parse_args(argv)
     args.fn(args)
 

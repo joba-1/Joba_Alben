@@ -24,7 +24,7 @@ button, .button {
 }
 button:hover, .button:hover { border-color: var(--accent); }
 button:disabled { opacity: .35; cursor: default; }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.primary, .button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.link { background: none; border: 0; color: var(--accent); padding: 0 .3em; min-height: 0; }
 button.icon { background: none; border: 0; padding: .2em .4em; min-height: 36px; min-width: 36px; justify-content: center; }
 input, textarea, select { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: .55em .7em; width: 100%; }
@@ -263,3 +263,22 @@ label.radio input { width: auto; margin-top: .35em; }
 @media (max-width: 999px) { .chatpanel { top: auto; height: 55vh; height: 55svh; width: 100%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; } }
 .upload-dialog fieldset.need { border-color: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 30%, transparent); }
 dialog.modal h2:focus { outline: none; }
+
+/* ---------- portal: start page of all albums */
+.portal { min-height: 100%; display: flex; flex-direction: column; }
+.portal header.top form { display: inline; }
+.portal-main { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 16px; }
+.portal-main h1 { font-family: var(--serif); font-weight: 600; margin: .6em 0 .4em; }
+.portal-main h2 { font-family: var(--serif); font-weight: 600; margin: 1.6em 0 .2em; font-size: 1.25rem; }
+.albums { list-style: none; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.acard { background: var(--paper); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.acard > a { display: flex; flex-direction: column; color: var(--ink); text-decoration: none; }
+.acard img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; background: var(--chip); }
+.acard .nocover { display: grid; place-items: center; aspect-ratio: 3 / 2; font-size: 2.5rem; color: var(--muted); background: var(--chip); }
+.albums.others .acard { display: flex; align-items: center; }
+.albums.others .nocover { width: 72px; aspect-ratio: 1; font-size: 1.6rem; flex: none; }
+.atext { display: flex; flex-direction: column; gap: .15em; padding: 10px 14px 12px; }
+.atext b { font-family: var(--serif); font-size: 1.1rem; }
+.admininfo { margin: 0; padding: 8px 14px 10px; border-top: 1px dashed var(--line); }
+.portal-foot { text-align: center; padding: 18px 16px 24px; }
+.portal-foot a { color: inherit; }

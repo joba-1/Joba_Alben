@@ -26,7 +26,7 @@ def test_wrong_code_counts_attempts(client, state):
     for _ in range(5):
         r = client.post("/login/verify", data={"email": "ute@example.org", "code": "000000"}, headers={"Origin": ORIGIN})
         assert r.status_code == 400
-    row = state.db.q1("SELECT attempts_left FROM login_code ORDER BY id DESC LIMIT 1")
+    row = state.sdb.q1("SELECT attempts_left FROM login_code ORDER BY id DESC LIMIT 1")
     assert row["attempts_left"] <= 0 or row["attempts_left"] == 5  # 000000 might match by chance (1e-6)
 
 
@@ -48,24 +48,26 @@ def test_code_rate_limit_per_email(client, state):
     assert len(sent) == 3
 
 
-def test_removed_user_is_logged_out(client, state, cfg):
+def test_removed_user_loses_access_but_stays_logged_in(client, state, cfg):
+    """Sessions are shared by all albums: removal from one list closes this album only."""
     login(client, state, "bea@example.org")
     assert client.get("/api/album").status_code == 200
     cfg.raw["users"] = [u for u in cfg.raw["users"] if u["email"] != "bea@example.org"]
-    assert client.get("/api/album").status_code == 401
-    assert state.db.q1("SELECT count(*) FROM session WHERE email='bea@example.org'")[0] == 0
+    assert client.get("/api/album").status_code == 403
+    assert "nicht eingeladen" in client.get("/").text
+    assert state.sdb.q1("SELECT count(*) FROM session WHERE email='bea@example.org'")[0] == 1
 
 
 def test_session_idle_expiry(client, state):
     login(client, state, "ute@example.org", remember=False)
-    with state.db.tx() as c:
+    with state.sdb.tx() as c:
         c.execute("UPDATE session SET expires_at=?", (time.time() - 1,))
     assert client.get("/api/album").status_code == 401
 
 
 def test_absolute_cap(client, state):
     login(client, state, "ute@example.org")
-    with state.db.tx() as c:
+    with state.sdb.tx() as c:
         c.execute("UPDATE session SET absolute_expires_at=?", (time.time() - 1,))
     assert client.get("/api/album").status_code == 401
 
@@ -73,7 +75,7 @@ def test_absolute_cap(client, state):
 def test_tokens_stored_hashed(client, state):
     login(client, state, "ute@example.org")
     cookie = [c for c in client.cookies.jar][0].value
-    assert state.db.q1("SELECT count(*) FROM session WHERE token_hash=?", (cookie,))[0] == 0
+    assert state.sdb.q1("SELECT count(*) FROM session WHERE token_hash=?", (cookie,))[0] == 0
 
 
 def test_logout_device(ute, state):
@@ -95,7 +97,7 @@ def test_gmail_and_googlemail_are_one_mailbox(client, state, cfg):
                     follow_redirects=False)
     assert r.status_code == 303
     assert client.get("/api/me").json()["email"] == "anna@googlemail.com"   # one identity
-    assert state.db.q1("SELECT email FROM session ORDER BY id DESC LIMIT 1")[0] == "anna@googlemail.com"
+    assert state.sdb.q1("SELECT email FROM session ORDER BY id DESC LIMIT 1")[0] == "anna@gmail.com"  # mailbox key
 
 
 def test_admin_alias(cfg):

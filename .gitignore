@@ -11,3 +11,4 @@ build/
 # safety net: real configs never belong in the repo (they live in /etc/joba-alben)
 /*.yaml
 !/config.example.yaml
+*.sqlite3*

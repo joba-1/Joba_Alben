@@ -18,13 +18,17 @@ from .db import Database
 from .mailer import Mailer
 
 
+def portal_url(cfg: Config) -> str:
+    return cfg["server"]["public_origin"].rstrip("/") + (cfg.portal_root or "") + "/"
+
+
 def album_url(cfg: Config) -> str:
     return cfg["server"]["public_origin"].rstrip("/") + cfg.root_path + "/"
 
 
 # Default invitation. Copy it with `joba-alben invite --show-template > <config dir>/<album>.invite.txt`
 # and edit freely. Optional first line "Subject: ...". Placeholders (per member): {name} {email}
-# {url} {title} {admin} {description_de} {description_en} {note}.
+# {url} {portal_url} {title} {admin} {description_de} {description_en} {note}.
 DEFAULT_TEMPLATE = """Subject: Einladung: {title}
 
 Hallo {name},
@@ -32,6 +36,8 @@ Hallo {name},
 {admin} lädt dich in das private Fotoalbum „{title}“ ein:
 
     {url}
+
+Alle deine Alben findest du unter {portal_url}
 {description_de}
 So meldest du dich an: Link öffnen, diese E-Mail-Adresse ({email}) eingeben und den
 6-stelligen Code eintippen, der dann per Mail kommt. Ein Passwort gibt es nicht. Auf deinen
@@ -53,12 +59,13 @@ Viele Grüße
 
 ---
 Hello {name}, {admin} invites you to the private photo album "{title}": {url}
+(all your albums: {portal_url})
 {description_en}Log in with this email address ({email}) and the 6-digit code that is then mailed to
 you - there is no password. You can browse, upload your own photos, arrange them, improve the
 texts, present them live with a chat, and send feedback. Please do not share the album without
 asking.
 """
-PLACEHOLDERS = ("name", "email", "url", "title", "admin", "description_de", "description_en", "note")
+PLACEHOLDERS = ("name", "email", "url", "portal_url", "title", "admin", "description_de", "description_en", "note")
 
 
 def template_path(cfg: Config) -> Path | None:
@@ -90,7 +97,7 @@ def invitation_text(cfg: Config, db: Database, user: User, note: str = "",
     check_template(text)
     desc = album_description(db)
     values = {
-        "name": user.name, "email": user.email, "url": album_url(cfg),
+        "name": user.name, "email": user.email, "url": album_url(cfg), "portal_url": portal_url(cfg),
         "title": cfg["instance"]["title"], "admin": cfg["admin"].get("name") or "Admin",
         "description_de": f"\n{desc['de']}\n" if desc.get("de") else "",
         "description_en": f"{desc['en']}\n" if desc.get("en") else "",

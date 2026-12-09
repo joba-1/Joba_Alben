@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% set de = lang == 'de' %}
+{% block body %}
+<div class="portal">
+  <header class="top">
+    <a class="brand" href="{{ url('/') }}"><img src="{{ url('/static/logo.svg') }}" alt="" width="28" height="28"><span class="lbl">{{ title }}</span></a>
+    <span class="grow"></span>
+    {% if s %}
+      <a class="hbtn" href="{{ url('/me') }}">👤 <span class="lbl">{{ s.user.name if s.user else s.email }}</span></a>
+      <form method="post" action="{{ url('/logout') }}"><button class="hbtn" type="submit">{{ 'Abmelden' if de else 'Log out' }}</button></form>
+    {% else %}
+      <a class="button primary" href="{{ url('/login') }}">{{ 'Anmelden' if de else 'Log in' }}</a>
+    {% endif %}
+  </header>
+  <main class="portal-main">
+    {% if s %}
+      <h1>{{ 'Meine Alben' if de else 'My albums' }}</h1>
+      {% if mine %}
+        <ul class="albums">
+          {% for a in mine %}
+            <li class="acard">
+              <a href="{{ a.url }}">
+                {% if a.cover %}<img src="{{ a.cover }}" alt="" loading="lazy">{% else %}<span class="nocover">⧉</span>{% endif %}
+                <span class="atext"><b>{{ a.title }}</b>
+                  {% if a.blurb %}<span class="muted">{{ a.blurb }}</span>{% endif %}
+                  <span class="small muted">{{ a.photos }} {{ 'Fotos' if de else 'photos' }}{% if not a.public %} · {{ 'privat' if de else 'private' }}{% endif %}</span>
+                </span>
+              </a>
+              {% if a.admin %}
+                <p class="admininfo small">⚙ {{ a.members }} {{ 'Mitglieder' if de else 'members' }}
+                  {% if a.not_invited %} · <b>{{ a.not_invited }} {{ 'noch nicht eingeladen' if de else 'not invited yet' }}</b>{% endif %}
+                  {% if a.open_requests %} · <b>{{ a.open_requests }} {{ 'offene Zugangsanfragen' if de else 'open access requests' }}</b>{% endif %}
+                  <span class="muted"> · joba-alben --instance {{ a.name }} invite</span></p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">{{ 'Du bist noch in keinem Album eingeladen.' if de else 'You are not invited to any album yet.' }}</p>
+      {% endif %}
+    {% else %}
+      <h1>{{ title }}</h1>
+      <p class="muted">{{ 'Private Fotoalben. Melde dich an, um deine Alben zu sehen – du bekommst einen Code per Mail, ein Passwort gibt es nicht.' if de else 'Private photo albums. Log in to see your albums – you get a code by mail, there is no password.' }}</p>
+      <p><a class="button primary" href="{{ url('/login') }}">{{ 'Anmelden' if de else 'Log in' }}</a></p>
+    {% endif %}
+
+    {% if others %}
+      <h2>{{ 'Weitere Alben' if de else 'Other albums' }}</h2>
+      <p class="small muted">{{ 'Zum Ansehen ist eine Einladung nötig. Wer dazugehört, kann um Zugang bitten.' if de else 'Viewing needs an invitation. If you belong to the group, ask for access.' }}</p>
+      <ul class="albums others">
+        {% for a in others %}
+          <li class="acard">
+            <span class="nocover">⧉</span>
+            <span class="atext"><b>{{ a.title }}</b>{% if a.blurb %}<span class="muted">{{ a.blurb }}</span>{% endif %}
+              <a class="small" href="{{ a.url }}request-access">{{ 'Zugang anfragen' if de else 'Request access' }}</a></span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </main>
+  <footer class="portal-foot small muted">Joba_Alben {{ version }} · {{ author }} · <a href="{{ repo }}" rel="noopener">{{ repo | replace('https://', '') }}</a></footer>
+</div>
+{% endblock %}

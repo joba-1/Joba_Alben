@@ -1,8 +1,0 @@
-[Unit]
-Description=Regenerate the /album/ directory page
-
-[Service]
-Type=oneshot
-Environment=DOCROOT=/srv/www/htdocs
-EnvironmentFile=-/etc/joba-alben/install.env
-ExecStart=/usr/local/lib/joba-alben/.venv/bin/joba-alben directory --config-dir /etc/joba-alben --out ${DOCROOT}/album/index.html
