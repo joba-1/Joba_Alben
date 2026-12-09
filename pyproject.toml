@@ -5,7 +5,8 @@ description = "Private shared photo album: arrange, describe, upload and present
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
-  "uvicorn[standard]>=0.32",
+  "uvicorn>=0.32",
+  "websockets>=13",      # WebSocket support for uvicorn (live updates, shows); no uvicorn[standard] extras needed
   "jinja2>=3.1",
   "pyyaml>=6",
   "pillow>=11.3",

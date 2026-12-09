@@ -44,7 +44,7 @@ install -d -m 755 $ETC
 log "2) code -> $PREFIX"
 install -d $PREFIX
 rsync -a --delete --exclude .venv/ --exclude .git/ --exclude __pycache__/ --exclude 'data*/' \
-      --exclude dev.yaml --exclude '*.local.yaml' --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
+      --exclude dev.yaml --exclude '*.local.yaml' --exclude tests/ --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
 chown -R root:root $PREFIX
 
 log "3) venv (uv-managed python, shared in /usr/local/lib/python)"
