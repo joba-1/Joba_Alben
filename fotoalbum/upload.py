@@ -32,6 +32,10 @@ class Uploads:
         self.db = db
         self.incoming = cfg.data_dir / "incoming"
         self.incoming.mkdir(parents=True, exist_ok=True)
+        # PhotoSync works on its whole target tree: uploads get their own subtree so a
+        # run never touches seeded photos (their curated texts and faces stay as they are)
+        self.uploads_root = cfg.data_dir / "library" / "uploads"
+        self.uploads_root.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------ limits
     def _count_reserved(self, c) -> int:
@@ -162,7 +166,7 @@ class Uploads:
         taken, prec = sidecar.taken_to_iso(str(exif["datetime"]) if exif.get("datetime") else None)
         lib = self.cfg.data_dir / "library"
         name = row["name"] if Path(row["name"]).suffix else f"{row['name']}.{ext}"
-        target = library_target(lib, taken, name)
+        target = library_target(self.uploads_root, taken, name)
         shutil.move(part, target)
         target.chmod(0o640)
         stored_sha = media.sha256_file(target) if row["location_policy"] == "remove" else row["sha256"]
@@ -170,7 +174,7 @@ class Uploads:
         ctx = " ".join(x for x in (self.cfg["instance"].get("context", "").strip(), row["note"].strip(),
                                     f"Uploaded by {uploader_name}.") if x)
         target.with_name(target.name + ".txt").write_text(
-            f"## File\n\n{target.relative_to(lib)}\n\n## Context\n\n{ctx}\n", encoding="utf-8")
+            f"## File\n\n{target.relative_to(self.uploads_root)}\n\n## Context\n\n{ctx}\n", encoding="utf-8")
         pps = self.cfg["ui"]["photos_per_new_page"]
         now = time.time()
         with self.db.tx() as c:

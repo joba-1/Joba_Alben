@@ -121,7 +121,7 @@ def cmd_photosync_config(args) -> None:
 
     cfg = _cfg(args)
     base = yaml.safe_load(Path(args.base).read_text(encoding="utf-8")) or {}
-    lib = str(cfg.data_dir / "library")
+    lib = str(cfg.data_dir / "library" / "uploads")  # uploads only - never the seeded photos
     out = {k: base[k] for k in ("ollama", "photon", "faces", "video_frames", "video_frame_interval",
                                 "video_frame_max_side", "describe") if k in base}
     out["source"] = lib  # no copy phase is ever run; source must merely exist

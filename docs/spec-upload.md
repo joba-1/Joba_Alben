@@ -70,7 +70,9 @@ e.g. a re-export, has a different hash and is accepted.
    on the part file. This is a lossless metadata edit and happens **before** the file is
    stored or processed, so the coordinates never reach the library, PhotoSync or the
    geocoding cache.
-3. **Store.** Move the file to `library/<YYYY>/<MM>/<safe-name>`. The year and month come from
+3. **Store.** Move the file to `library/uploads/<YYYY>/<MM>/<safe-name>`. Uploads have their own
+   subtree because PhotoSync always works through its whole target tree, and seeded photos
+   (with curated texts) must never be reprocessed. The year and month come from
    EXIF, otherwise `undated/`. Safe names are ASCII-slugged and de-duplicated. The file mode is
    0640.
 4. **Write a stub sidecar** `<file>.txt` with `## File` and `## Context`. The context is the
@@ -92,7 +94,7 @@ photo-sync --config /etc/fotoalbum/<instance>.photo-sync.yaml \
 ```
 
 - The PhotoSync config is **generated per instance**:
-  - target `image:` = `data/library`,
+  - target `image:` = `data/library/uploads` (uploads only),
   - the shared `faces.db`, `photon` and `ollama` settings copied from
     `/etc/photo-sync/config.yaml`,
   - **no** `source:` copy phase.

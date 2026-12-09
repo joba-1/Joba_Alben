@@ -159,6 +159,7 @@ def test_photosync_sidecar_reread_keeps_human_edits(ute, state):
     row = state.db.q1("SELECT rel_path FROM photo WHERE id=?", (pid,))
     sc = state.cfg.data_dir / "library" / (row["rel_path"] + ".txt")
     assert "Uploaded by Ute" in sc.read_text()
+    assert row["rel_path"].startswith("uploads/")  # PhotoSync's tree holds uploads only
     # a human writes a German title first
     ute.post("/api/text", json={"photo": pid, "field": "title", "lang": "de", "body": "Mein Titel", "parent": None})
     # PhotoSync writes its sidecar
