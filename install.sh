@@ -18,7 +18,7 @@ ETC=/etc/fotoalbum
 STATE=/var/lib/fotoalbum
 APP_USER=fotoalbum
 SRC=$(cd "$(dirname "$0")" && pwd)
-log() { printf '\033[1;33m[install]\033[0m %s\n' "$*"; }
+log() { printf '\033[1;33m[install]\033[0m %s\n' "$*" >&2; }
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo $0)" >&2; exit 1; }
 for cmd in uv rsync exiftool sqlite3 setfacl; do command -v $cmd >/dev/null || { echo "missing: $cmd" >&2; exit 1; }; done
 
