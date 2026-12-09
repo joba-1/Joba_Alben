@@ -14,6 +14,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 BASE, LOG, OUT = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+ADMIN = os.environ.get("ADMIN_EMAIL", "admin@example.org")  # admin of the dev instance
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -66,7 +67,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
     watcher_ctx = b.new_context(viewport={"width": 1280, "height": 800})
     watcher = watcher_ctx.new_page()
-    login(watcher, "admin@example.org")
+    login(watcher, ADMIN)
     n_before = watcher.locator(".mini").count()
 
     ctx = b.new_context(viewport={"width": 1280, "height": 800})

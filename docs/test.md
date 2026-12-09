@@ -87,6 +87,7 @@ These cover spec-auth R4, R5, R6 and R11, with a test each:
 ```bash
 .venv/bin/python -m pytest -q                       # unit + integration (54 tests, ~25 s)
 .venv/bin/fotoalbum --config dev.yaml serve --mount # dev server with mail backend "log"
+export ADMIN_EMAIL=<admin.email of dev.yaml>   # presenter/second browser in the E2E scripts
 export PW_CHROMIUM=~/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
 B=http://127.0.0.1:8127/album/summer-2024; LOG=<server log>; OUT=<screenshot dir>
 .venv/bin/python tests/e2e/smoke.py      $B $LOG $OUT   # views on desktop + phone, screenshots

@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE, LOG, OUT = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+ADMIN = os.environ.get("ADMIN_EMAIL", "admin@example.org")  # admin of the dev instance
 OUT.mkdir(parents=True, exist_ok=True)
 errors = []
 
@@ -57,7 +58,7 @@ with sync_playwright() as p:
     for n, pg in (("presenter", pres), ("watcher", watch)):
         pg.on("pageerror", lambda e, n=n: errors.append(f"{n} pageerror: {e}"))
         pg.on("console", lambda m, n=n: errors.append(f"{n} console: {m.text}") if m.type == "error" else None)
-    login(pres, "admin@example.org")
+    login(pres, ADMIN)
     login(watch, os.environ.get("WATCHER_EMAIL", "test@example.org"))
 
     pres.click("header .hbtn[title='Vorführen']")
@@ -106,7 +107,7 @@ with sync_playwright() as p:
     watch.click(".livebar .chatbtn")
     watch.fill(".chatpanel textarea", "Wo war das?")
     watch.keyboard.press("Enter")
-    if os.environ.get("WATCHER_EMAIL", "test@example.org") != "admin@example.org":
+    if os.environ.get("WATCHER_EMAIL", "test@example.org") != ADMIN:
         pres.wait_for_selector(".toast >> text=Wo war das?")  # no toast for one's own messages (other device)
     pres.click(".livebar .chatbtn")
     pres.wait_for_selector(".chatpanel .msg >> text=Wo war das?")
