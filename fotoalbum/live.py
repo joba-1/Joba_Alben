@@ -44,7 +44,7 @@ class Live:
     def shows_payload(self) -> dict:
         return {"t": "shows", "shows": [{"id": s.id, "presenter": s.presenter_name, "presenter_email": s.presenter,
                                          "presenter_conn": s.presenter_conn,
-                                         "watchers": len([m for m in s.members if m.conn != s.presenter_conn]),
+                                         "watchers": len(s.following),  # only those following count as watchers
                                          "presenter_gone": s.presenter_gone_at is not None}
                                         for s in self.shows.values()]}
 

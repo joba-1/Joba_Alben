@@ -50,7 +50,7 @@ const S = {
     stAborted: 'abgebrochen', stDuplicate: 'schon im Album',
     removeLocation: 'Ort entfernen', removeLocationConfirm: 'GPS-Daten und Ortsangabe dieses Fotos endgültig entfernen? Das lässt sich nicht rückgängig machen.',
     locationRemoved: 'Ort wurde beim Hochladen entfernt.',
-    watchersN: 'Zuschauer', lookingAround: 'schaut gerade selbst', lookingAroundN: 'schauen gerade selbst', follows: 'folgt', newVersion: 'Neue Version des Albums verfügbar.', reload: 'Neu laden',
+    watchersN: 'Zuschauer', lookingAround: 'blättert selbst', lookingAroundN: 'blättern selbst', follows: 'folgt', newVersion: 'Neue Version des Albums verfügbar.', reload: 'Neu laden',
     cover: 'Titelseite', albumDescription: 'Albumbeschreibung', addAlbumDescription: 'Noch keine Albumbeschreibung – ✎ zum Schreiben.',
     albumDescriptionHint: 'Worum geht es in diesem Album? Wer, wann, wo. Die Beschreibung hilft auch der KI, neue Fotos passend zu beschreiben.',
     device: 'Gerät', present: 'Vorführen', chat: 'Chat', youPresent: 'Du führst vor', showEnded: 'Die Vorführung ist beendet.',
