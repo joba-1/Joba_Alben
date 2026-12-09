@@ -78,6 +78,8 @@ What `install.sh` does on each run (idempotent):
 | Arrangement history | `joba-alben --instance X rollback --list`, then `rollback --to-rev N` |
 | Name new faces | `joba-fotoarchiv --label` (the shared faces DB), then `joba-alben --instance X reprocess` |
 | Retry failed AI processing | `joba-alben --instance X reprocess` |
+| Restore a removed photo | Members remove photos with 🗑 in the photo view (their own; the admin any). Open ✥ Anordnen as admin: the trash below the pages has "↩ Wiederherstellen". |
+| Travel route map | On by default. `map.enabled: false` switches it off. Tiles are cached in `<data dir>/cache/tiles` (deletable at any time); `map.tile_url` selects another tile server, `map.attribution` its credit line. |
 | Regenerate images | After changing `images:` in the config: `joba-alben --instance X derive --force` |
 | New AI texts for imported photos | `joba-alben --instance X redescribe [--photos 1,2] [--translate-only]` |
 

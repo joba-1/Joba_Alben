@@ -19,6 +19,13 @@ ein paar Minuten die KI. Du kannst sie jederzeit ändern.
 über ⋯ „Auf Seite … verschieben“. Die Änderungen gelten für alle, und „Rückgängig“ macht sie
 ungeschehen.
 
+**Reiseroute.** 🗺 Reiseroute auf der Titelseite zeigt auf einer Karte, wo die Fotos
+aufgenommen wurden, in zeitlicher Reihenfolge. Ein Punkt antippen zeigt die Fotos dort. Fotos,
+deren Aufnahmeort entfernt wurde, erscheinen nicht.
+
+**Foto entfernen.** In der Fotoansicht 🗑 „Foto entfernen“ (bei eigenen Fotos). Es verschwindet
+für alle, ist aber nicht gelöscht: der Admin kann es wiederherstellen.
+
 **Texte.** ✎ bearbeitet Titel und Beschreibung, 🕘 zeigt frühere Fassungen und kann sie
 wiederherstellen.
 
@@ -41,6 +48,10 @@ shared devices.
 You can pause, continue and abort uploads, and they resume after interruptions.
 
 **Arrange:** ✥, then drag photos or use ⋯. Changes apply for everyone, and you can undo them.
+
+**Route:** 🗺 on the title page shows where the photos were taken, in time order.
+
+**Remove a photo:** 🗑 in the photo view (your own photos). The admin can restore it.
 
 **Texts:** ✎ edits, 🕘 shows earlier versions.
 

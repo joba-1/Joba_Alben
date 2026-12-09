@@ -91,6 +91,7 @@ export class AlbumView {
           h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.editDescription() }, '✎'),
           h('button', { class: 'icon', title: t('versions'), 'aria-label': t('versions'), onclick: () => this.descriptionVersions() }, '🕘')),
         h('p', { class: 'muted', text: `${n} ${t('photos')} · ${this.app.album.pages.length} ${t('pages')}` }),
+        boot.map && this.app.album.located ? h('button', { class: 'tp-route', type: 'button', onclick: () => this.app.navigate('/map') }, '🗺 ', t('route')) : null,
         h('p', { class: 'muted small', text: t('privateNote') })));
   }
 

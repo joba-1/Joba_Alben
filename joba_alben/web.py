@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, album, media
+from . import __version__, album, media, routemap
 from .auth import Auth, RateLimiter, Session
 from .config import SESSION_COOKIE, Config, mailbox_key
 from .db import SHARED_MIGRATIONS, Database
@@ -317,7 +317,8 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             return finish(request, resp)
         boot = {"root": root, "csrf": s.csrf, "portal_url": portal_url, "me": {"email": s.user.email, "name": s.user.name,
                 "admin": s.user.is_admin}, "lang": lang_of(request), "title": cfg["instance"]["title"],
-                "version": __version__, "admin_name": cfg["admin"].get("name") or "Admin", "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")}}
+                "version": __version__, "admin_name": cfg["admin"].get("name") or "Admin", "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")},
+                "map": {"attribution": cfg["map"]["attribution"]} if cfg["map"]["enabled"] else None}
         resp = templates.TemplateResponse(request, "app.html", page_ctx(request, boot=json.dumps(boot).replace("<", "\\u003c")))
         return finish(request, resp)
 
@@ -328,7 +329,30 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     @app.get("/api/album")
     def api_album(request: Request):
         need(request)
-        return finish(request, JSONResponse(album.album_state(st.db, st.names())))
+        state = album.album_state(st.db, st.names())
+        state["located"] = len(routemap.located_photos(st.db)) if cfg["map"]["enabled"] else 0
+        return finish(request, JSONResponse(state))
+
+    tiles = routemap.TileCache(cfg.data_dir / "cache" / "tiles", cfg["map"]["tile_url"], cfg["map"]["cache_days"])
+
+    @app.get("/api/route")
+    def api_route(request: Request):
+        need(request)
+        if not cfg["map"]["enabled"]:
+            raise HTTPException(404)
+        return finish(request, JSONResponse({"stops": routemap.route(st.db)}))
+
+    @app.get("/tiles/{z}/{x}/{y}.png")
+    async def tile(z: int, x: int, y: int, request: Request):
+        s = need(request)
+        if not cfg["map"]["enabled"] or not tiles.valid(z, x, y):
+            raise HTTPException(404)
+        if not st.limiter.hit("tile", s.user.email, 600, 60):
+            raise HTTPException(429)
+        p = await asyncio.to_thread(tiles.get, z, x, y)
+        if not p:
+            raise HTTPException(502, "map tile not available")
+        return FileResponse(p, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/api/trash")
     def api_trash(request: Request):

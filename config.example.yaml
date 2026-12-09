@@ -66,3 +66,9 @@ images:                              # long edge in px; quality for AVIF (WebP g
 ui:
   default_lang: de
   photos_per_new_page: 4
+
+map:                                 # travel route on an OpenStreetMap map (docs/spec-ui.md §9)
+  enabled: true                      # false: no route button, no map, no tile proxy
+  tile_url: https://tile.openstreetmap.org/{z}/{x}/{y}.png   # fetched by the server, cached
+  attribution: © OpenStreetMap
+  cache_days: 30

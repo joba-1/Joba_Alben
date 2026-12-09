@@ -45,6 +45,9 @@ DEFAULTS: dict[str, Any] = {
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
     "ui": {"default_lang": "de", "photos_per_new_page": 4},
+    # travel route on an OpenStreetMap map (routemap.py); enabled: false switches it off
+    "map": {"enabled": True, "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "attribution": "© OpenStreetMap", "cache_days": 30},
     # start page of all albums (portal.yaml only)
     "portal": {"title": "Fotoalben", "intro": "", "albums_dir": "/etc/joba-alben"},
 }

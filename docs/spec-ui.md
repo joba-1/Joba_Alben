@@ -11,6 +11,7 @@ a phone just as well as with a mouse on a wide screen.
 | Album (start) | `./` and `./p/<n>` | Pages with photos and titles. A banner shows running **shows** ("Ute is presenting, watch"). |
 | Photo | `./photo/<id>` | Single photo, title, description, metadata, comments, prev/next |
 | Full | `./photo/<id>/full` | Fullscreen photo, zoom, swipe |
+| Route | `./map` and `./map/<photo id>` | Travel route on a map (§9); with a photo id its stop is opened |
 | Upload | Overlay on any page | Drop zone, dialog, queue panel (spec-upload §1) |
 | Me | `/me` | Name, my devices (log out), language |
 | Admin | `/admin` | Users and devices overview, arrangement log, rollback, feedback inbox |
@@ -50,7 +51,8 @@ Dragging files from the desktop onto *any* album screen opens the upload dialog 
     resolution, file size, place (if allowed)
   - **⬇ download**
   - chat comments on this photo, from shows. Own comments can be edited or deleted, and a new comment can be added outside a show too.
-  - **location**, when kept: the place name (with "likely" if uncertain) and an OpenStreetMap link. The link is generated only on click, so no third-party request happens on page load.
+  - **location**, when kept: the place name (with "likely" if uncertain), an OpenStreetMap link (generated only on click, so no third-party request happens on page load) and "🗺 Route", which opens this photo's stop on the album's route map (§9).
+  - **🗑 remove photo**, for its uploader and the admin: after a confirmation the photo leaves the album for everyone and the view moves on to the next photo. It is not deleted: it goes to the admin's trash (§5).
   - **people**: the names from face recognition, as small chips.
   - the uploader, and "✨ description being created…" while Joba_Fotoarchiv is working.
 - **Navigation.** Swipe, ←/→ or the arrow buttons move to prev/next across pages. Esc and ↑
@@ -82,6 +84,9 @@ dashed outline and a banner that says "Arrange mode — changes apply for everyo
   menu (⋯) offers "Move to page …", "One position earlier/later" and "To new page after this
   one".
 - **Pages:** "+ empty page" between pages, delete an empty page, edit the page title.
+- **Trash (admin only):** below the pages, Arrange shows the removed photos with who removed
+  them. "↩ Restore" puts a photo back at the end of the album. Members see no trash: removing
+  must not be a way to hide something from the admin, and restoring is a decision for one person.
 - **Feedback:** each change saves immediately (optimistic UI), shows a toast "Moved to page 5 ·
   Undo", and appears live on all other open clients. If another user changes the same page at
   the same time, the view briefly highlights the photo that moved.
@@ -111,3 +116,26 @@ confirmation says "Thanks, <admin> gets this by email" (the admin name comes fro
 - Safe-area insets are respected (notches), and landscape mode on phones is supported.
 - Every screen gets a logo/favicon `logo.svg`, a unique project icon: an open album with a
   photo corner.
+
+## 9. Travel route
+
+A map of where the album's photos were taken, in the order they were taken. Useful for trips;
+an album without locations simply has no route.
+
+- **Entry:** "🗺 Route" on the title page (only when at least one photo has a location) and in
+  the photo view next to the place. URL `./map`, or `./map/<photo id>` to open the stop of
+  that photo.
+- **Stops:** photos sorted by date and time (photos without a date follow in album order).
+  Consecutive photos within 500 m of the current stop are one stop, so a day in one town is
+  one numbered marker, not fifty. A dashed line connects the stops in order.
+- **Popup:** number and place name, date range, up to 8 thumbnails; a thumbnail opens the photo.
+- **Privacy:** photos whose location was removed (at upload or later) are not on the map. The
+  map is visible only to members, like the photos.
+- **Tiles through the server:** the browser loads map tiles from `./tiles/z/x/y.png`, never from
+  the tile server directly. So members' IP addresses do not reach a third party, the CSP stays
+  `'self'`, and the tiles are cached on disk for 30 days, as the OpenStreetMap tile usage policy
+  asks (identifying User-Agent, caching, at most two parallel downloads).
+- **Map library:** Leaflet 1.9.4 (BSD-2), vendored, loaded only when the map is opened.
+- **Whole zoom levels only:** fractional zoom shows hairline seams between tiles.
+- **Switch off:** `map.enabled: false` in the album config hides button, links and the route
+  view and turns off the tile proxy.

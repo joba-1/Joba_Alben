@@ -289,3 +289,19 @@ dialog.modal h2:focus { outline: none; }
 .trash h2 { font-family: var(--serif); font-size: 1.1rem; margin: 0 0 .2em; }
 .trash .athumb { height: 170px; }
 .trash .restore { margin-top: 4px; min-height: 30px; padding: 0 .6em; font-size: .85rem; }
+
+/* ---------- travel route map */
+.mapview { display: flex; flex-direction: column; height: calc(100dvh - var(--header-h) - var(--strip-h)); }
+.mv-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 6px 16px; }
+.mv-head h2 { font-family: var(--serif); font-size: 1.15rem; margin: 0; }
+.routemap { flex: 1; min-height: 300px; background: var(--paper-2, #ddd); }
+.mv-stop { display: grid; place-items: center; }
+.mv-stop span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: #fff; font: 600 13px/1 system-ui, sans-serif; border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.mv-pop b { font-family: var(--serif); }
+.mv-thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mv-thumbs img { height: 64px; width: auto; border-radius: 3px; display: block; }
+.leaflet-container { font: inherit; }
+.leaflet-popup-content { margin: 10px 12px; }
+.tp-route { margin-top: 4px; }
