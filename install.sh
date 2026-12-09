@@ -31,7 +31,7 @@ install -d -m 755 $ETC
 log "2) code -> $PREFIX"
 install -d $PREFIX
 rsync -a --delete --exclude .venv/ --exclude .git/ --exclude __pycache__/ --exclude 'data*/' \
-      --exclude dev.yaml --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
+      --exclude dev.yaml --exclude '*.local.yaml' --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
 chown -R root:root $PREFIX
 
 log "3) venv (uv-managed python, shared in /usr/local/lib/python)"
@@ -49,7 +49,10 @@ if command -v semanage >/dev/null; then   # keep the service out of init_t (port
 fi
 
 log "4) config $ETC/$INST.yaml"
-if [ ! -f "$ETC/$INST.yaml" ]; then
+if [ ! -f "$ETC/$INST.yaml" ] && [ -f "$SRC/$INST.local.yaml" ]; then
+    install -m 640 -g $APP_USER "$SRC/$INST.local.yaml" "$ETC/$INST.yaml"   # prepared, gitignored config
+    log "   installed from $INST.local.yaml"
+elif [ ! -f "$ETC/$INST.yaml" ]; then
     sed -e "s/^  name: summer-2024/  name: $INST/" -e "s|/summer-2024|/$INST|g" -e "s/port: 8127/port: $PORT/" \
         "$SRC/config.example.yaml" > "$ETC/$INST.yaml"
     chmod 640 "$ETC/$INST.yaml"; chgrp $APP_USER "$ETC/$INST.yaml"

@@ -6,3 +6,4 @@ dev.yaml
 *.egg-info/
 .pytest_cache/
 test-results/
+*.local.yaml
