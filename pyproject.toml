@@ -1,6 +1,6 @@
 [project]
 name = "fotoalbum"
-version = "0.3.2"
+version = "0.3.3"
 description = "Private shared photo album: arrange, describe, upload and present photos together"
 requires-python = ">=3.12"
 dependencies = [

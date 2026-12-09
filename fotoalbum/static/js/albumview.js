@@ -101,7 +101,7 @@ export class AlbumView {
       const body = pageEl.querySelector('.page-body');
       const W = body.clientWidth, H = body.clientHeight;
       const photos = this.app.album.pages[pi].photos;
-      const capH = W < 500 ? 20 : 24;
+      const capH = 24;  // caption: .9rem serif * 1.3 + 4px padding ~ 23px on every screen
       const { boxes, height } = layoutPage(photos.map(p => p.w / p.h), W, H, { gap: W < 500 ? 8 : 14, capH });
       body.classList.toggle('overflow', height > H + 1);
       [...body.children].forEach((fig, i) => {

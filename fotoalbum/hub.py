@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
 import logging
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 from fastapi import WebSocket
 
 log = logging.getLogger("fotoalbum.hub")
+_conn_ids = itertools.count(1)
 
 
 @dataclass(eq=False)
@@ -20,6 +22,7 @@ class Client:
     session_id: int
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=200))
     loop: asyncio.AbstractEventLoop = field(default_factory=asyncio.get_running_loop)
+    conn: int = field(default_factory=lambda: next(_conn_ids))  # one id per open connection (device tab)
 
 
 class Hub:

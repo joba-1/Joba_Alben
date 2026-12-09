@@ -58,7 +58,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e, n=n: errors.append(f"{n} pageerror: {e}"))
         pg.on("console", lambda m, n=n: errors.append(f"{n} console: {m.text}") if m.type == "error" else None)
     login(pres, "admin@example.org")
-    login(watch, "test@example.org")
+    login(watch, os.environ.get("WATCHER_EMAIL", "test@example.org"))
 
     pres.click("header .hbtn[title='Vorführen']")
     pres.wait_for_selector(".livebar .dot.live")
@@ -106,7 +106,8 @@ with sync_playwright() as p:
     watch.click(".livebar .chatbtn")
     watch.fill(".chatpanel textarea", "Wo war das?")
     watch.keyboard.press("Enter")
-    pres.wait_for_selector(".toast >> text=Wo war das?")
+    if os.environ.get("WATCHER_EMAIL", "test@example.org") != "admin@example.org":
+        pres.wait_for_selector(".toast >> text=Wo war das?")  # no toast for one's own messages (other device)
     pres.click(".livebar .chatbtn")
     pres.wait_for_selector(".chatpanel .msg >> text=Wo war das?")
     pres.fill(".chatpanel textarea", "Malcesine, glaube ich")

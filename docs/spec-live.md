@@ -68,6 +68,11 @@ view are sent as normalised coordinates, at most 4 per second, so watchers see t
 - **Presenter extras:** the watcher count and who is following, and a "⟲ bring everyone back"
   button that resets all watchers to following.
 - **Editing your own messages.** Authors can edit or delete their messages at any time, during the show and later as photo comments. Edited messages show "(edited)", and deleted ones "Message deleted", keeping the slot so the conversation still makes sense. The text of deleted messages is removed from the DB, not just hidden.
+- **The presenter is a device, not a person.** Presenter and following state belong to the
+  WebSocket connection, and the server sends each connection its id in `hello`. The same person
+  can therefore present on the phone and watch on the TV or laptop, which is also how the owner
+  tests a show alone. If the presenting device reconnects (network hiccup), it rejoins with
+  `resume` and gets the role back as long as nobody has taken over.
 - **One show per presenter.** Starting a new show ends that presenter's older, orphaned show,
   for example after a crash or when a browser was closed.
 - **Leaving fullscreen.** In browser fullscreen, Esc is consumed by the browser. Leaving

@@ -204,9 +204,10 @@ class App {
     ws.onmessage = async (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hello') {
-        alive = true; delay = 1000; this.status.classList.remove('off'); this.status.title = '';
+        alive = true; delay = 1000; this.live.render(); this.status.classList.remove('off'); this.status.title = '';
         if (this.album && m.rev !== this.album.rev) await this.reloadAlbum(m.rev);
-        if (this.live.show) this.live.join(this.live.show.id);  // re-join after reconnect
+        this.live.connId = m.conn;
+        if (this.live.show) this.live.rejoin();  // after a reconnect; the presenting device gets its role back
       } else if (m.t === 'ping') ws.send('{"t":"pong"}');
       else if (m.t === 'album.changed') {
         if (!this.album || m.rev > this.album.rev) {

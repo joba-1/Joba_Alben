@@ -26,7 +26,8 @@ export class Live {
 
   send(obj) { const ws = this.app.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   get me() { return this.app.me.email; }
-  isPresenter() { return this.show && this.members && this.members.presenter === this.me; }
+  // the presenter is a device (connection), not a person: same login may watch on a 2nd device
+  isPresenter() { return !!(this.show && this.members && this.connId && this.members.presenter_conn === this.connId); }
 
   // ---------------------------------------------------------------- incoming
   onMessage(m) {
@@ -34,16 +35,18 @@ export class Live {
       case 'shows': this.shows = m.shows; break;
       case 'show.joined':
         this.show = { id: m.show };
+        this.role = m.role;
         this.chat = m.chat || [];
         this.pstate = m.state;
         this.following = m.role === 'watcher';
         if (this.following) this.apply(m.state);
-        else this.sendState(true);
+        else this.sendState(true, true);
         break;
       case 'show.members':
         if (!this.show || m.show !== this.show.id) break;
         { const wasPresenter = this.isPresenter();
           this.members = m;
+          this.wasPresenter = this.isPresenter();
           if (!wasPresenter && this.isPresenter()) { toast(t('youPresent')); this.following = false; this.sendState(true); }
           if (wasPresenter && !this.isPresenter()) { this.following = true; this.send({ t: 'show.follow', on: true }); } }
         break;
@@ -101,8 +104,8 @@ export class Live {
     return null;
   }
 
-  sendState(now = false) {
-    if (!this.isPresenter() && !(now && this.show)) return;
+  sendState(now = false, force = false) {
+    if (!this.isPresenter() && !(force && this.show)) return;
     clearTimeout(this._sendTimer);
     const go = () => { const st = this.viewState(); if (st) this.send({ t: 'show.state', ...st }); };
     if (now) go(); else this._sendTimer = setTimeout(go, 250);
@@ -144,20 +147,21 @@ export class Live {
   // ---------------------------------------------------------------- actions
   start() { this.send({ t: 'show.start' }); }
   join(id) { this.send({ t: 'show.join', show: id }); }
+  rejoin() { if (this.show) this.send({ t: 'show.join', show: this.show.id, resume: !!this.wasPresenter }); }
   leave() {
     this.send({ t: 'show.leave' });
-    this.show = null; this.members = null; this.following = false; this.closeChat(); this.render();
+    this.show = null; this.members = null; this.following = false; this.wasPresenter = false; this.closeChat(); this.render();
   }
   async end() {
     const r = await modal(t('endShow'), h('p', { text: t('endShowConfirm') }), [{ label: t('cancel'), value: 'no' }, { label: t('endShow'), value: 'yes', primary: true }]);
     if (r === 'yes') this.send({ t: 'show.end' });
   }
   async handover() {
-    const others = (this.members?.members || []).filter(m => m.email !== this.me);
+    const others = (this.members?.members || []).filter(m => m.conn !== this.connId);
     if (!others.length) return;
-    const sel = h('select', {}, others.map(m => h('option', { value: m.email }, m.name)));
+    const sel = h('select', {}, others.map(m => h('option', { value: m.conn }, this.label(m))));
     const r = await modal(t('handover'), h('label', {}, t('handoverTo'), ' ', sel), [{ label: t('cancel'), value: 'no' }, { label: t('handover'), value: 'yes', primary: true }]);
-    if (r === 'yes') this.send({ t: 'show.handover', to: sel.value });
+    if (r === 'yes') this.send({ t: 'show.handover', to: +sel.value });
   }
 
   // ---------------------------------------------------------------- rendering
@@ -168,7 +172,7 @@ export class Live {
     const btn = (label, fn, cls = '') => h('button', { class: cls, onclick: fn }, label);
     const chatBtn = () => h('button', { class: 'chatbtn', onclick: () => this.toggleChat() }, '💬', this.unread ? h('span', { class: 'badge-n', text: String(this.unread) }) : null);
     if (!this.show) {
-      const others = this.shows.filter(s => s.presenter_email !== this.me);
+      const others = this.shows.filter(s => s.presenter_conn !== this.connId);
       for (const s of others) {
         bar.append(h('div', { class: 'lb-row' },
           h('span', { class: 'dot live' }), h('span', { class: 'grow', text: `${s.presenter} ${t('isPresenting')}${s.watchers ? ` · ${s.watchers} 👁` : ''}` }),
@@ -181,7 +185,7 @@ export class Live {
     this.app.updateLiveButton?.(false);
     bar.hidden = false;
     const mem = this.members || { members: [] };
-    const watchers = mem.members.filter(m => m.email !== mem.presenter);
+    const watchers = mem.members.filter(m => m.conn !== mem.presenter_conn);
     if (this.isPresenter()) {
       const fol = watchers.filter(m => m.following).length;
       bar.append(h('div', { class: 'lb-row' }, h('span', { class: 'dot live' }),
@@ -201,6 +205,13 @@ export class Live {
         h('span', { class: 'grow', text: `${mem.presenter_name || ''} ${t('showsNow')} ${this.describe(this.pstate)}` }),
         btn('⟲ ' + t('backToShow'), () => this.setFollow(true), 'primary'), chatBtn(), btn(t('leave'), () => this.leave())));
     }
+  }
+
+  // "Alex" or "Alex (Gerät 2)" when one person is in the show on several devices
+  label(m) {
+    const same = (this.members?.members || []).filter(x => x.email === m.email);
+    if (same.length < 2) return m.name;
+    return `${m.name} (${t('device')} ${same.findIndex(x => x.conn === m.conn) + 1})`;
   }
 
   describe(st) {

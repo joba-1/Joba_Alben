@@ -36,6 +36,7 @@ def test_show_follow_chat_and_comments(app, state):
         wb.send_json({"t": "show.join", "show": sid})
         j = recv_until(wb, "show.joined")
         assert j["role"] == "watcher"
+        bea_conn = j["conn"]
 
         # watcher cannot steer
         wb.send_json({"t": "show.state", "view": "photo", "photo": 2})
@@ -64,7 +65,7 @@ def test_show_follow_chat_and_comments(app, state):
         assert com[0]["deleted"] and com[0]["author"] == "bea@example.org"
 
         # hand over, then end by the new presenter
-        wu.send_json({"t": "show.handover", "to": "bea@example.org"})
+        wu.send_json({"t": "show.handover", "to": bea_conn})
         mem = recv_until(wb, "show.members")
         while mem["presenter"] != "bea@example.org":
             mem = recv_until(wb, "show.members")
@@ -101,3 +102,45 @@ def test_presenter_disconnect_allows_takeover(app, state):
         wb.send_json({"t": "show.takeover"})
         mem = recv_until(wb, "show.members")
         assert mem["presenter"] == "bea@example.org" and not mem["presenter_gone"]
+
+
+def test_same_person_presents_on_one_device_and_watches_on_another(app, state):
+    phone, cp = ws_client(app, state, "ute@example.org")
+    tv, ct = ws_client(app, state, "ute@example.org")
+    with phone.websocket_connect("/ws", headers={"Origin": ORIGIN}) as wp, \
+         tv.websocket_connect("/ws", headers={"Origin": ORIGIN}) as wt:
+        wp.send_json({"csrf": cp})
+        wt.send_json({"csrf": ct})
+        phone_conn = recv_until(wp, "hello")["conn"]
+        tv_conn = recv_until(wt, "hello")["conn"]
+        assert phone_conn != tv_conn
+        wp.send_json({"t": "show.start"})
+        sid = recv_until(wp, "show.joined")["show"]
+        shows = recv_until(wt, "shows")
+        while not shows["shows"]:
+            shows = recv_until(wt, "shows")
+        assert shows["shows"][0]["presenter_conn"] == phone_conn   # the TV is offered to watch
+        wt.send_json({"t": "show.join", "show": sid})
+        assert recv_until(wt, "show.joined")["role"] == "watcher"
+        wt.send_json({"t": "show.state", "view": "photo", "photo": 2})   # the TV cannot steer
+        wp.send_json({"t": "show.state", "view": "photo", "photo": 5})
+        assert recv_until(wt, "show.state")["photo"] == 5
+
+
+def test_presenting_device_gets_role_back_after_reconnect(app, state):
+    ute, cu = ws_client(app, state, "ute@example.org")
+    bea, cb = ws_client(app, state, "bea@example.org")
+    with bea.websocket_connect("/ws", headers={"Origin": ORIGIN}) as wb:
+        wb.send_json({"csrf": cb})
+        with ute.websocket_connect("/ws", headers={"Origin": ORIGIN}) as wu:
+            wu.send_json({"csrf": cu})
+            wu.send_json({"t": "show.start"})
+            sid = recv_until(wu, "show.joined")["show"]
+            wb.send_json({"t": "show.join", "show": sid})
+            recv_until(wb, "show.joined")
+        with ute.websocket_connect("/ws", headers={"Origin": ORIGIN}) as wu2:   # network hiccup
+            wu2.send_json({"csrf": cu})
+            wu2.send_json({"t": "show.join", "show": sid, "resume": True})
+            assert recv_until(wu2, "show.joined")["role"] == "presenter"
+            wu2.send_json({"t": "show.state", "view": "photo", "photo": 4})
+            assert recv_until(wb, "show.state")["photo"] == 4

@@ -611,7 +611,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         st.hub.loop = asyncio.get_running_loop()
         client = Client(ws=ws, email=s.user.email, name=s.user.name, session_id=s.id)
         st.hub.add(client)
-        await ws.send_json({"t": "hello", "rev": st.db.album_rev()})
+        await ws.send_json({"t": "hello", "rev": st.db.album_rev(), "conn": client.conn})
         await st.live.on_connect(client)
 
         async def writer():

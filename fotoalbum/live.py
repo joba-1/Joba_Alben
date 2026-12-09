@@ -19,15 +19,17 @@ VIEWS = ("album", "photo", "full")
 
 @dataclass(eq=False)
 class Show:
+    """The presenter is a *connection* (one device/tab), not a person: the same person may
+    present on the phone and watch on the TV."""
     id: int
-    presenter: str           # email
+    presenter: str            # email of the presenting person
     presenter_name: str
+    presenter_conn: int | None  # connection id; None while the presenter is disconnected
     state: dict = field(default_factory=lambda: {"view": "album", "page": 0})
     seq: int = 0
     members: set = field(default_factory=set)        # Client
-    following: set = field(default_factory=set)      # emails
+    following: set = field(default_factory=set)      # connection ids
     presenter_gone_at: float | None = None
-    last_state_ts: float = 0.0
 
 
 class Live:
@@ -41,19 +43,17 @@ class Live:
     # ------------------------------------------------------------ helpers
     def shows_payload(self) -> dict:
         return {"t": "shows", "shows": [{"id": s.id, "presenter": s.presenter_name, "presenter_email": s.presenter,
-                                         "watchers": len([m for m in s.members if m.email != s.presenter]),
+                                         "presenter_conn": s.presenter_conn,
+                                         "watchers": len([m for m in s.members if m.conn != s.presenter_conn]),
                                          "presenter_gone": s.presenter_gone_at is not None}
                                         for s in self.shows.values()]}
 
     def members_payload(self, s: Show) -> dict:
-        seen, members = set(), []
-        for m in s.members:
-            if m.email in seen:
-                continue
-            seen.add(m.email)
-            members.append({"email": m.email, "name": m.name, "following": m.email in s.following})
+        members = [{"conn": m.conn, "email": m.email, "name": m.name, "following": m.conn in s.following}
+                   for m in sorted(s.members, key=lambda m: m.conn)]
         return {"t": "show.members", "show": s.id, "presenter": s.presenter, "presenter_name": s.presenter_name,
-                "presenter_gone": s.presenter_gone_at is not None, "members": members}
+                "presenter_conn": s.presenter_conn, "presenter_gone": s.presenter_gone_at is not None,
+                "members": members}
 
     async def to_show(self, s: Show, payload: dict) -> None:
         msg = json.dumps(payload)
@@ -70,22 +70,29 @@ class Live:
                 "text": None if r["deleted_at"] else r["body"], "ts": r["ts"],
                 "edited": bool(r["edited_at"]), "deleted": bool(r["deleted_at"])}
 
+    def _is_presenter(self, s: Show, c: Client) -> bool:
+        return s.presenter_conn == c.conn
+
     # ------------------------------------------------------------ connection lifecycle
     async def on_connect(self, c: Client) -> None:
         await self.send(c, self.shows_payload())
 
-    async def on_disconnect(self, c: Client) -> None:
+    async def _drop(self, c: Client) -> Show | None:
         sid = self.client_show.pop(c, None)
         s = self.shows.get(sid) if sid else None
         if not s:
-            return
+            return None
         s.members.discard(c)
-        if not any(m.email == c.email for m in s.members):
-            s.following.discard(c.email)
-            if c.email == s.presenter:
-                s.presenter_gone_at = time.time()
+        s.following.discard(c.conn)
+        if self._is_presenter(s, c):
+            s.presenter_conn = None
+            s.presenter_gone_at = time.time()
         await self.to_show(s, self.members_payload(s))
         await self.hub.broadcast(self.shows_payload())
+        return s
+
+    async def on_disconnect(self, c: Client) -> None:
+        await self._drop(c)
 
     async def reaper(self) -> None:
         """End shows whose presenter is gone too long."""
@@ -111,32 +118,30 @@ class Live:
         if t == "show.start":
             await self.start(c)
         elif t == "show.join":
-            await self.join(c, msg.get("show"))
+            await self.join(c, msg.get("show"), bool(msg.get("resume")))
         elif t == "show.leave":
-            await self.leave(c)
+            await self._drop(c)
         elif t == "show.follow":
             s = self._show_of(c)
-            if s:
-                (s.following.add if msg.get("on") else s.following.discard)(c.email)
+            if s and not self._is_presenter(s, c):
+                (s.following.add if msg.get("on") else s.following.discard)(c.conn)
                 await self.to_show(s, self.members_payload(s))
         elif t == "show.state":
             if limiter.hit("show_state", c.email, 50, 10):
                 await self.state(c, msg)
         elif t == "show.recall":
             s = self._show_of(c)
-            if s and c.email == s.presenter:
+            if s and self._is_presenter(s, c):
                 await self.to_show(s, {"t": "show.recall", "show": s.id})
         elif t == "show.handover":
-            await self.handover(c, str(msg.get("to", "")))
+            await self.handover(c, msg.get("to"))
         elif t == "show.takeover":
             s = self._show_of(c)
-            if s and s.presenter_gone_at:
-                s.presenter, s.presenter_name, s.presenter_gone_at = c.email, c.name, None
-                await self.to_show(s, self.members_payload(s))
-                await self.hub.broadcast(self.shows_payload())
+            if s and s.presenter_conn is None:
+                await self._make_presenter(s, c)
         elif t == "show.end":
             s = self._show_of(c)
-            if s and (c.email == s.presenter or is_admin):
+            if s and (self._is_presenter(s, c) or is_admin):
                 await self.end(s)
         elif t in ("chat", "chat.edit", "chat.delete"):
             if not limiter.hit("chat", c.email, 20, 10):
@@ -148,56 +153,52 @@ class Live:
         sid = self.client_show.get(c)
         return self.shows.get(sid) if sid else None
 
+    async def _make_presenter(self, s: Show, c: Client) -> None:
+        s.presenter, s.presenter_name, s.presenter_conn, s.presenter_gone_at = c.email, c.name, c.conn, None
+        s.following.discard(c.conn)
+        await self.to_show(s, self.members_payload(s))
+        await self.hub.broadcast(self.shows_payload())
+
     async def start(self, c: Client) -> None:
-        await self.leave(c)
-        for old in [s for s in self.shows.values() if s.presenter == c.email]:  # one show per presenter
+        await self._drop(c)
+        # one show per person: an older show of the same person ends (orphan after a crash)
+        for old in [s for s in self.shows.values() if s.presenter == c.email]:
             await self.end(old, reason="replaced")
         with self.db.tx() as cur:
             sid = cur.execute("INSERT INTO show(presenter) VALUES (?)", (c.email,)).lastrowid
-        s = Show(id=sid, presenter=c.email, presenter_name=c.name)
+        s = Show(id=sid, presenter=c.email, presenter_name=c.name, presenter_conn=c.conn)
         self.shows[sid] = s
         s.members.add(c)
         self.client_show[c] = sid
-        log.info("show %s started by %s", sid, c.email)
+        log.info("show %s started by %s (conn %s)", sid, c.email, c.conn)
         await self.send(c, {"t": "show.joined", "show": sid, "role": "presenter", "state": s.state, "seq": s.seq, "chat": []})
         await self.to_show(s, self.members_payload(s))
         await self.hub.broadcast(self.shows_payload())
 
-    async def join(self, c: Client, sid) -> None:
+    async def join(self, c: Client, sid, resume: bool = False) -> None:
         s = self.shows.get(sid if isinstance(sid, int) else -1)
         if not s:
             await self.send(c, {"t": "error", "error": "no_show"})
             return
         if self.client_show.get(c) != s.id:
-            await self.leave(c)
+            await self._drop(c)
         s.members.add(c)
         self.client_show[c] = s.id
-        if c.email == s.presenter:
-            s.presenter_gone_at = None
-        else:
-            s.following.add(c.email)
+        # the presenting device reconnected: it gets its role back (same person, presenter gone)
+        if resume and s.presenter_conn is None and c.email == s.presenter:
+            s.presenter_conn, s.presenter_gone_at = c.conn, None
+        role = "presenter" if self._is_presenter(s, c) else "watcher"
+        if role == "watcher":
+            s.following.add(c.conn)
         rows = self.db.q("SELECT * FROM chat_msg WHERE show_id=? ORDER BY id DESC LIMIT 50", (s.id,))
-        await self.send(c, {"t": "show.joined", "show": s.id, "role": "presenter" if c.email == s.presenter else "watcher",
+        await self.send(c, {"t": "show.joined", "show": s.id, "role": role, "conn": c.conn,
                             "state": s.state, "seq": s.seq, "chat": [self.chat_row(r) for r in reversed(rows)]})
-        await self.to_show(s, self.members_payload(s))
-        await self.hub.broadcast(self.shows_payload())
-
-    async def leave(self, c: Client) -> None:
-        s = self._show_of(c)
-        if not s:
-            return
-        self.client_show.pop(c, None)
-        s.members.discard(c)
-        if not any(m.email == c.email for m in s.members):
-            s.following.discard(c.email)
-            if c.email == s.presenter:
-                s.presenter_gone_at = time.time()
         await self.to_show(s, self.members_payload(s))
         await self.hub.broadcast(self.shows_payload())
 
     async def state(self, c: Client, msg: dict) -> None:
         s = self._show_of(c)
-        if not s or c.email != s.presenter:
+        if not s or not self._is_presenter(s, c):
             return
         # no time-based dropping here: the newest state must always arrive (the client
         # already coalesces to ~4/s); abuse is capped by the rate limit in handle()
@@ -211,18 +212,16 @@ class Live:
         s.seq += 1
         await self.to_show(s, {"t": "show.state", "show": s.id, "seq": s.seq, **st})
 
-    async def handover(self, c: Client, to: str) -> None:
+    async def handover(self, c: Client, to) -> None:
         s = self._show_of(c)
-        if not s or c.email != s.presenter:
+        if not s or not self._is_presenter(s, c):
             return
-        target = next((m for m in s.members if m.email == to), None)
-        if not target:
+        target = next((m for m in s.members if m.conn == to), None)
+        if not target or target is c:
             return
-        s.presenter, s.presenter_name = target.email, target.name
-        s.following.discard(target.email)
-        s.following.add(c.email)
+        await self._make_presenter(s, target)
+        s.following.add(c.conn)
         await self.to_show(s, self.members_payload(s))
-        await self.hub.broadcast(self.shows_payload())
 
     # ------------------------------------------------------------ chat / comments
     async def chat(self, c: Client, msg: dict) -> None:
