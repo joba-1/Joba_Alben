@@ -20,7 +20,7 @@ class Sidecar:
     unknown_people: list[str] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     location: dict | None = None
-    taken: str | None = None          # raw "2024:04" or "2025:07:14 12:00:01"
+    taken: str | None = None          # raw "2024:07" or "2024:07:14 12:00:01"
     model: str | None = None
     context: str = ""
 

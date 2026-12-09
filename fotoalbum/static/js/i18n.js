@@ -19,15 +19,15 @@ const S = {
     moveTo: 'Auf Seite … verschieben', moveEarlier: 'Eine Position früher', moveLater: 'Eine Position später',
     toNewPage: 'Auf neue Seite danach', removePhoto: 'Foto entfernen', whichPage: 'Auf welche Seite?',
     moved: 'Verschoben auf Seite', emptyPage: 'Leere Seite – Fotos hierher ziehen',
-    reallyRemove: 'Foto wirklich aus dem Album entfernen? (Alex kann es wiederherstellen.)',
+    reallyRemove: 'Foto wirklich aus dem Album entfernen? ({admin} kann es wiederherstellen.)',
     conflictTitle: 'Inzwischen geändert', conflictText: 'hat diesen Text geändert, während du bearbeitet hast.',
     theirs: 'Deren Fassung', mine: 'Deine Fassung', takeMine: 'Meine übernehmen', keepTheirs: 'Deren behalten',
     mergeHand: 'Von Hand zusammenführen',
     restore: 'Wiederherstellen', current: 'aktuell', restored: 'Wiederhergestellt',
     by: 'von', ai: 'KI', imported: 'Import',
-    fbTitle: 'Feedback an Alex', fbIdea: 'Idee', fbProblem: 'Problem', fbQuestion: 'Frage', fbOther: 'Sonstiges',
-    fbPlaceholder: 'Was möchtest du Alex sagen?', fbContext: 'Wird mitgeschickt:', send: 'Senden',
-    fbThanks: 'Danke! Alex bekommt das per Mail.',
+    fbTitle: 'Feedback an {admin}', fbIdea: 'Idee', fbProblem: 'Problem', fbQuestion: 'Frage', fbOther: 'Sonstiges',
+    fbPlaceholder: 'Was möchtest du {admin} sagen?', fbContext: 'Wird mitgeschickt:', send: 'Senden',
+    fbThanks: 'Danke! {admin} bekommt das per Mail.',
     myDevices: 'Meine Geräte', thisDevice: 'dieses Gerät', lastUsed: 'zuletzt', logoutDevice: 'Abmelden',
     remembered: 'bleibt angemeldet', sessionOnly: 'nur bis Browser-Ende',
     changedBy: 'hat das Album geändert', textChangedBy: 'hat einen Text geändert',
@@ -82,15 +82,15 @@ const S = {
     moveTo: 'Move to page …', moveEarlier: 'One position earlier', moveLater: 'One position later',
     toNewPage: 'To a new page after this one', removePhoto: 'Remove photo', whichPage: 'Which page?',
     moved: 'Moved to page', emptyPage: 'Empty page – drag photos here',
-    reallyRemove: 'Really remove this photo from the album? (Alex can restore it.)',
+    reallyRemove: 'Really remove this photo from the album? ({admin} can restore it.)',
     conflictTitle: 'Changed meanwhile', conflictText: 'changed this text while you were editing.',
     theirs: 'Their version', mine: 'Your version', takeMine: 'Use mine', keepTheirs: 'Keep theirs',
     mergeHand: 'Merge by hand',
     restore: 'Restore', current: 'current', restored: 'Restored',
     by: 'by', ai: 'AI', imported: 'import',
-    fbTitle: 'Feedback to Alex', fbIdea: 'Idea', fbProblem: 'Problem', fbQuestion: 'Question', fbOther: 'Other',
-    fbPlaceholder: 'What would you like to tell Alex?', fbContext: 'Sent along:', send: 'Send',
-    fbThanks: 'Thanks! Alex gets this by email.',
+    fbTitle: 'Feedback to {admin}', fbIdea: 'Idea', fbProblem: 'Problem', fbQuestion: 'Question', fbOther: 'Other',
+    fbPlaceholder: 'What would you like to tell {admin}?', fbContext: 'Sent along:', send: 'Send',
+    fbThanks: 'Thanks! {admin} gets this by email.',
     myDevices: 'My devices', thisDevice: 'this device', lastUsed: 'last used', logoutDevice: 'Log out',
     remembered: 'stays logged in', sessionOnly: 'until browser closes',
     changedBy: 'changed the album', textChangedBy: 'changed a text',
@@ -130,7 +130,9 @@ const S = {
 
 export let lang = 'de';
 export function setLang(l) { lang = S[l] ? l : 'de'; document.documentElement.lang = lang; }
-export function t(key) { return (S[lang] && S[lang][key]) || S.de[key] || key; }
+let adminName = 'Admin';
+export function setAdminName(n) { if (n) adminName = n; }
+export function t(key) { return ((S[lang] && S[lang][key]) || S.de[key] || key).replace('{admin}', adminName); }
 
 // Pick a text in the UI language, falling back to the other one. Returns [text, isFallback].
 export function pick(obj) {

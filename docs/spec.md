@@ -1,11 +1,11 @@
 # Fotoalbum — main specification
 
-Status: **draft 0.2** (2026-12-09). Decisions from the first review are folded in (§6).
+Status: **1.0.0** (2026-12-09). Decisions from the reviews are folded in (§6).
 
 ## 1. Purpose
 
-Show the photos of one group (first instance: **"the group"**, a trip to Lake Garda in April
-2024) to that group in a private, simple and attractive way, on phones and on wide screens.
+Show the photos of one group (a family, a group of friends, a trip) to that group in a private,
+simple and attractive way, on phones and on wide screens.
 
 The members:
 
@@ -76,19 +76,19 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | A2 | **Email code plus device cookie.** The cookie slides for 30 days of inactivity; there is an opt-out for devices that are not the user's own. |
 | A3 | **Own devices.** Users see and log out their own devices. |
 | A4 | **Feedback.** A feedback form is reachable everywhere. It is stored and mailed to the admin, with the context attached. |
-| A5 | **Visibility per album: `public` or `private`.** A public album's **title** is listed on the directory page `/album/`, and its login page offers **"Request access"**: name, email and message, mailed to the admin and stored. A private album is not listed, and its login page shows only the code login. **In both cases the photos and texts are visible only after login**: "public" means *discoverable*, not *open*. `summer-2024` is public. |
+| A5 | **Visibility per album: `public` or `private`.** A public album's **title** is listed on the directory page `/album/`, and its login page offers **"Request access"**: name, email and message, mailed to the admin and stored. A private album is not listed, and its login page shows only the code login. **In both cases the photos and texts are visible only after login**: "public" means *discoverable*, not *open*. |
 | A6 | **Accepted requests.** When the admin adds a requester's email to the allowlist, the requester automatically gets a mail "You now have access: <link>". |
 
 ## 3. Architecture
 
 ```
  browser (phone / laptop / TV)
-   │  https://album.example.org/album/summer-2024/   (+ WebSocket …/ws)
+   │  https://album.example.org/album/<instance>/   (+ WebSocket …/ws)
    ▼
- Apache front door "www" on the server — TLS; this Location is EXEMPT from the SSO proxy
-   │  ProxyPass /album/summer-2024/ → http://127.0.0.1:8127/  (upgrade=websocket)
+ Apache (TLS); this Location must not be behind any single-sign-on / auth proxy
+   │  ProxyPass /album/<instance>/ → http://127.0.0.1:8127/  (upgrade=websocket)
    ▼
- fotoalbum@summer-2024 (systemd, uvicorn, one process)
+ fotoalbum@<instance> (systemd, uvicorn, one process)
    ├─ web       FastAPI routes, Jinja2 HTML, JSON API            spec-ui.md
    ├─ auth      email code, device sessions, CSRF/Origin         spec-auth.md
    ├─ live      WebSocket hub: shows, chat, push updates         spec-live.md
@@ -96,27 +96,27 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
    ├─ media     derivatives, auth'd delivery, downloads          spec-images.md
    ├─ worker    background queue: derivatives, PhotoSync runs, sidecar re-read
    ├─ store     SQLite (WAL)                                     spec-data.md
-   └─ mail      SMTP → the server postfix (local mail relay)
+   └─ mail      SMTP → local relay (e.g. postfix on localhost:25)
         │
-        ├── /var/lib/fotoalbum/summer-2024/  db, library/ (originals + .txt sidecars), derived/
-        └── PhotoSync CLI (installed copy) with an instance-specific config:
-              target = library/, faces DB = the shared one (known names), Photon, Ollama (local LLM)
+        ├── /var/lib/fotoalbum/<instance>/  db, library/ (originals + .txt sidecars), derived/
+        └── PhotoSync CLI with an instance-specific config:
+              target = library/uploads/, shared faces DB (known names), geocoder, local LLM (Ollama)
 ```
 
 ### 3.1 Technology choices (with reasoning)
 
 | Choice | Reasoning |
 |---|---|
-| **Python 3.13, FastAPI, Jinja2**, uv venv | The same stack as [another app] on the server. FastAPI has native WebSockets. |
+| **Python 3.13, FastAPI, Jinja2**, uv venv | Small, well-known stack; FastAPI has native WebSockets. |
 | **Server-rendered HTML plus vanilla-JS modules**, no build step | The interactive parts are local widgets, and there is no toolchain to maintain. |
 | **SortableJS** (vendored) | Touch-capable drag and drop, including between lists (pages). |
 | **PhotoSwipe 5** (vendored) | Pinch-zoom, momentum swipe and fullscreen quirks are solved. |
-| **SQLite (WAL)** | Small relational data with a single writer process (§3). |
+| **SQLite (WAL)** | Small relational data with a single writer process. |
 | **Pillow + pillow-heif** | HEIC and AVIF support, as already used by PhotoSync. |
-| **PhotoSync as a subprocess** with its own config (target = the instance's `library/`) | Reuses the whole pipeline instead of copying it: faces, geocoding, describe, translate. The `.txt` sidecar stays PhotoSync's output format, and fotoalbum parses it. The **shared faces DB** means people already named in the owner's library (e.g. the summer-2024 members) are recognised by name. |
+| **PhotoSync as a subprocess** with its own config (target = the instance's `library/uploads/`) | PhotoSync is an external photo pipeline (faces, geocoding, describe, translate) that writes `.txt` sidecars; fotoalbum reuses it instead of copying it and parses the sidecars. A **shared faces DB** means people already named in the owner's photo library are recognised by name. |
 | **Own chunked upload protocol** (tus-like: create, PATCH with offset, HEAD to resume) | It needs about 100 lines on each side. A tus server library would add a dependency and its own storage layout for little gain. |
-| **In-process WebSocket hub** instead of MQTT | All participants are browsers of one service. **Deviation from §4**, with a documented upgrade path (spec-live §4). |
-| **Own email-code login**, Location exempt from the SSO proxy | Guests are not household accounts, and email codes need no passwords. |
+| **In-process WebSocket hub** instead of a message broker (MQTT) | All participants are browsers of one service; a broker would add a hop and a second auth domain. Upgrade path in spec-live §4. |
+| **Own email-code login**, not behind an SSO proxy | Guests are not household accounts, and email codes need no passwords. |
 | **Vendored JS/CSS, no CDN** | Strict CSP, no third-party tracking. |
 
 ### 3.2 Deployment and multiple instances
@@ -126,61 +126,57 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
   - data `/var/lib/fotoalbum/<instance>/`,
   - PhotoSync config `/etc/fotoalbum/<instance>.photo-sync.yaml` (generated by `install.sh`).
 - Code lives once in `/usr/local/lib/fotoalbum` (uv venv) and runs as service user `fotoalbum`.
-- **Ports:** `summer-2024` uses **127.0.0.1:8127** (port plan N = 27). Further instances get
-  a port from config; the port plan page needs an entry per instance.
-- **Public URL:** `https://album.example.org/album/<instance>/`, one Apache `Location`
-  file per instance under `/etc/apache2/conf.d/`.
+- **Ports:** each instance listens on its own port on `127.0.0.1` (default 8127).
+- **Public URL:** `https://<your-domain>/album/<instance>/`, one Apache include file per instance
+  (`install.sh` writes it; site-specific paths come from `/etc/fotoalbum/install.env`).
 - **Directory `/album/`.** A static `index.html` that lists the public instances: title, short text and link. `fotoalbum directory` generates it from `/etc/fotoalbum/*.yaml`. The install script runs it, and so does a systemd path unit whenever a config changes. Apache serves it as a plain file, so the directory needs no process or port of its own. Access requests are handled by each instance (`POST /album/<instance>/request-access`).
-- **Backup:** daily `sqlite3 .backup` plus rsync of `library/` (originals and sidecars) to the
-  NAS. `derived/` can be regenerated.
+- **Backup:** daily `sqlite3 .backup` plus rsync of `library/` (originals and sidecars) to
+  `BACKUP_DIR` (e.g. a NAS mount). `derived/` can be regenerated.
 
 ## 4. Configuration (one file per instance)
 
 ```yaml
-instance:  { name: summer-2024, title: "Summer Group — Lake Garda 2024", visibility: public,
-             blurb: "Ostern 2024 in der Lake Garda",
-             context: "Scanned slides from an Easter trip to Lake Garda and the the lake shore, 1–12 April 2024 …" }
+instance:  { name: summer-2024, title: "Summer 2024 – Lake Garda", visibility: public,
+             blurb: "Two weeks at Lake Garda",
+             context: "Family holiday at Lake Garda in July 2024 …" }
 server:    { host: 127.0.0.1, port: 8127, root_path: /album/summer-2024,
              public_origin: "https://album.example.org", trusted_proxies: [127.0.0.1] }
 data:      { dir: /var/lib/fotoalbum/summer-2024 }
 admin:     { email: "<owner>", name: "Alex" }
-users:     [ { email: "…", name: "Ute" }, … ]          # allowlist, re-read on change
+users:     [ { email: "…", name: "Anna" }, … ]          # allowlist, re-read on change
 auth:      { code_ttl_min: 10, code_attempts: 5, session_idle_days: 30,
              session_absolute_days: 365, ephemeral_idle_hours: 12 }
-upload:    { max_photos: 400, max_file_mb: 60, chunk_mb: 2, default_location: remove }
-photosync: { cmd: /usr/local/bin/photo-sync, config: /etc/fotoalbum/summer-2024.photo-sync.yaml,
-             enabled: true }
+upload:    { max_photos: 400, max_file_mb: 60, chunk_mb: 1, default_location: "" }
+photosync: { enabled: true, cmd: "<python> <path>/photo_sync.py", config: /etc/fotoalbum/summer-2024.photo-sync.yaml,
+             describe_instructions: "" }
 mail:      { smtp_host: localhost, smtp_port: 25, from: "Fotoalbum <owner address>" }
 images:    { thumb: 480, display: 1600, large: 2560, quality: 55 }
 ui:        { default_lang: de, photos_per_new_page: 4 }
 ```
 
-## 5. coding guidelines coverage and deviations
+## 5. Engineering guidelines followed
 
-| Section | Coverage |
+| Topic | How |
 |---|---|
-| §1 | Specs (this file and `spec-*.md`), plus `user.md`, `admin.md` and `test.md`. |
-| §2 | One config per instance (it *is* the instance), with an annotated example. |
-| §3 | SQLite. |
-| §4 | Deviation, see 3.1. |
-| §5 | Web on the server, own SVG logo, wiki page `Fotoalbum`. |
-| §6 | Ollama/local LLM indirectly via PhotoSync. Later: re-translate edited texts via the text model. |
-| §7 | OWASP, see spec-auth.md. |
-| §8 | Private GitHub repo `joba-1/fotoalbum`, semver from 0.1.0. No pushes on weekdays 08–19. |
-| §9 | pytest plus Playwright, see test.md. |
-| §11 | systemd template unit plus `install.sh`. |
-| §12 | wiki page, linked from project list. |
-| §13 | See 3.2. |
-| §14 | `session notes |
+| Specs first | This file and `spec-*.md`, plus `user.md`, `admin.md` and `test.md`, kept in sync with the code. |
+| Configuration | One config file per instance (it *is* the instance), with an annotated example; site paths in `install.env`. |
+| Storage | SQLite (WAL); backups via `deploy/backup.sh`. |
+| Messaging | In-process WebSocket hub instead of a broker (see 3.1). |
+| UI | Web app with its own SVG logo. |
+| AI | Local models only (Ollama), via PhotoSync. |
+| Security | OWASP Top 10 mapping in spec-auth.md, with tests for the traps. |
+| Versioning | Semantic versioning; tags `vX.Y.Z`. |
+| Tests | pytest for unit and integration, Playwright for E2E, see test.md. |
+| Deployment | systemd template unit plus an idempotent `install.sh`. |
 
 ## 6. Decisions (review 2026-12-09)
 
 | # | Decision |
 |---|---|
-| Q1 | Members upload (U1–U7). The admin CLI import stays for seeding. **Seed: the photo library `Photos/2024/04`** (52 scans with PhotoSync sidecars). |
+| Q1 | Members upload (U1–U7). The admin CLI import stays for seeding, e.g. a folder of photos that already have PhotoSync sidecars. |
 | Q2 | German UI, English for browsers set to English. |
 | Q3 | One album per instance; other groups get their own instance. |
-| Q4 | URL `/album/summer-2024/` on 443. The same-origin trade-off is in spec-auth R5. |
+| Q4 | URL `/album/<instance>/` on the site's normal HTTPS port. The same-origin trade-off is in spec-auth R5. |
 | Q5 | The uploader decides per upload, with a per-photo override: keep (shown and downloadable) or remove (stripped before processing). **No preselection** (owner decision 2026-12-09): both options are equally easy to pick, and the upload starts only once one is chosen. The server rejects uploads without a choice (`location_required`). Note that *remove → keep* cannot be undone later, because the coordinates are gone. |
 | Q6 | Chat is kept as photo comments. Authors can edit or delete their own messages, which are marked as such. |
 
@@ -191,6 +187,6 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | 0.1 ✔ | Seed import, album/photo/full views, auth, downloads, text versions, arrangement with undo, feedback, access requests. |
 | 0.2 ✔ | Uploads (resumable) with the PhotoSync pipeline and location choice. |
 | 0.3 ✔ | Live shows, chat, photo comments. Deployment files (`install.sh`, units, Apache location). |
-| 0.3.x–0.4.x ✔ | Go-live on the server and fixes from the owner's review: full view, dialogs, gmail aliases, presenter as device, album description, describe style, German translation. |
+| 0.3.x–0.4.x ✔ | First deployment and fixes from the owner's review: full view, dialogs, gmail aliases, presenter as device, album description, describe style, German translation. |
 | 1.0.0 ✔ | First release (2026-12-09): version, author and repository link in the footer of the public `/album/` page. |
-| 0.4 | Polish: admin web UI (trash, rollback, devices), auto re-translation of edited texts, E2E suite complete. |
+| later | Admin web UI (trash, rollback, devices), automatic re-translation of edited texts. |

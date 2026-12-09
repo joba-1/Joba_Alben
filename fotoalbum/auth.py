@@ -95,7 +95,7 @@ class Auth:
             f"Hallo {user.name},\n\n"
             f"dein Anmeldecode für „{title}“ lautet:\n\n    {code}\n\n"
             f"Er gilt {a['code_ttl_min']} Minuten und nur einmal.\n"
-            f"Gib diesen Code NIEMALS an jemand anderen weiter – auch nicht an Alex.\n"
+            f"Gib diesen Code NIEMALS an jemand anderen weiter – auch nicht an {self.cfg['admin'].get('name') or 'den Admin'}.\n"
             f"Wenn du dich gerade nicht anmelden wolltest, ignoriere diese Mail einfach.\n\n"
             f"Gerät: {ua[:120]}\n{login_url}\n\n"
             f"---\nYour login code for \"{title}\" is {code} (valid {a['code_ttl_min']} min). "

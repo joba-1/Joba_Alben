@@ -38,7 +38,7 @@ without logging in by itself, can be added later.
 | Not remembered | A session cookie with no `Max-Age`, so it is gone when the browser closes. Server-side it also expires after **12 h idle**. |
 | Absolute cap | 365 days, after which a new code is needed even with daily use. This keeps a token that was stolen silently from living forever. It can be configured off. |
 | Device list | Each user sees "Firefox on Android, last used 2 h ago, Munich (approx.)" and can log any device out. The admin can log out every device of a user. |
-| New-device mail | After each new login, the user gets a mail: "New login on *Safari/iPhone*. Not you? Tell Alex." |
+| New-device mail | After each new login, the user gets a mail: "New login on *Safari/iPhone*. Not you? Tell the admin." |
 | Logout | Deletes the server row and clears the cookie, and also sends `Clear-Site-Data: "cache"`. |
 
 ## 3a. Access requests (public albums only)
@@ -50,7 +50,7 @@ without logging in by itself, can be added later.
 - **Handling:**
   - The request is stored in `access_request`, and the admin gets a mail with a ready-to-paste
     YAML line `- { email: …, name: … }`.
-  - The requester sees "Thanks, Alex will get back to you". Nothing is mailed to the
+  - The requester sees "Thanks, the admin will get back to you". Nothing is mailed to the
     requester at this point: the address is unverified, and sending would turn the form into a
     mail cannon.
 - **Approval** is done by the admin adding the email to the config (A6). The address gets
@@ -77,10 +77,10 @@ without logging in by itself, can be added later.
 | R2 | **Code phishing.** An attacker requests a code for a trusted user and asks them "please read me the code" (fake support, chat). Trusted people are exactly who fall for this. | Medium | Mail text warns explicitly. The code is useless after 10 min. The new-device mail follows. |
 | R3 | **Cookie theft.** An unlocked or stolen phone, info-stealer malware, or a forgotten untick on a shared PC. Because the cookie slides, a stolen cookie that is *used* stays valid. | Medium | Absolute cap of 365 days. Device list with revoke. "Last used/place" lets users spot strangers. Optional (Q): show *all* active devices to the admin. |
 | R4 | **Image URLs as a side door.** Images served as static files without an auth check would be readable by anyone who gets a URL from a forwarded link, browser history or a proxy log. | High if wrong | **Every** image and download request is checked by the app. Responses are `Cache-Control: private`. URLs contain a content hash, not a guessable ID. |
-| R5 | **Same origin as the other apps** (decision Q4: path on 443). wiki, the wiki, Grafana and the others share the origin `album.example.org`. An XSS hole in *any* of them can use the album with the visitor's cookie: script on the same origin can `fetch()` album pages and read the responses. The cookie `Path` does not protect against this. | Medium (accepted) | CSRF token plus a strict `Origin` check stop cross-*site* attacks, but not same-origin script. That residual risk is accepted with Q4. It only matters for visitors who use the other apps too, which mostly means the admin. If it ever matters, move the album to its own port or subdomain; only the config and the vHost change. |
-| R6 | **Bypassing the proxy.** If the backend port were reachable from the LAN or the internet, the app's TLS assumptions would be bypassed. (This is the another app LAN-mode lesson.) | High if wrong | Bind to `127.0.0.1:8127`. Trust `X-Forwarded-*` only from `trusted_proxies`. |
-| R7 | **the SSO proxy in front by accident.** A blanket the SSO proxy rule on the 443 vHost would lock out the guests, and removing it in a hurry would weaken other paths. | Ops | An explicit, commented exemption for `/album/` in the location file, documented on the wiki page. |
-| R8 | **Mail bombing and quota burn.** Anyone can trigger code mails to an invited address, annoying that person and burning your Gmail quota. | Low | The rate limits in §4. Identical responses also prevent finding out *which* addresses are invited. |
+| R5 | **Same origin as the other apps** (decision Q4: a path on the site's main HTTPS host). Every other web app on that host shares the origin. An XSS hole in *any* of them can use the album with the visitor's cookie: script on the same origin can `fetch()` album pages and read the responses. The cookie `Path` does not protect against this. | Medium (accepted) | CSRF token plus a strict `Origin` check stop cross-*site* attacks, but not same-origin script. That residual risk is accepted with Q4. It only matters for visitors who use the other apps too, which mostly means the admin. If it ever matters, move the album to its own port or subdomain; only the config and the vHost change. |
+| R6 | **Bypassing the proxy.** If the backend port were reachable from the LAN or the internet, the app's TLS assumptions would be bypassed. | High if wrong | Bind to `127.0.0.1:8127`. Trust `X-Forwarded-*` only from `trusted_proxies`. |
+| R7 | **An SSO / auth proxy in front by accident.** A blanket single-sign-on rule on the vHost would lock out the guests, and removing it in a hurry would weaken other paths. | Ops | An explicit, commented exemption for `/album/` in the site's auth config, documented in the operations notes. |
+| R8 | **Mail bombing and quota burn.** Anyone can trigger code mails to an invited address, annoying that person and burning the sending quota of your mail account. | Low | The rate limits in §4. Identical responses also prevent finding out *which* addresses are invited. |
 | R9 | **Trusted users can still pass content on.** Downloads are originals with EXIF incl. **GPS** (home location!). Screenshots can't be prevented. | Accept | Q5: optional GPS strip on download, per album. Stating the house rule in the UI ("private album, please don't share") is the realistic control. |
 | R10 | **Vandalism or mistakes in a shared arrangement.** A compromised account or a slip of the finger can reorder or delete text for everyone. | Low | Full arrangement log, undo, text versions, and admin rollback. Nothing is destructive. |
 | R11 | **Stored XSS** via descriptions, chat or page titles. | High if wrong | Plain text only, Jinja autoescape, `textContent` in JS, and a strict CSP: `default-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'`. |
@@ -108,10 +108,10 @@ on day one, and the tests cover them explicitly (test.md).
 
 ## 7. Apache location sketch
 
-File `/etc/apache2/conf.d/fotoalbum-summer-2024.conf`:
+Generated by `install.sh` from `deploy/apache-location.conf.in`, e.g. `fotoalbum-summer-2024.conf`:
 
 ```apache
-# Fotoalbum instance "summer-2024". Intentionally NOT behind the SSO proxy: the app
+# Fotoalbum instance "summer-2024". Must NOT be behind an SSO / auth proxy: the app
 # authenticates its guests itself (email code + device cookie), see docs/spec-auth.md.
 RedirectMatch permanent ^/album/summer-2024$ /album/summer-2024/
 ProxyPass        /album/summer-2024/ http://127.0.0.1:8127/ upgrade=websocket
@@ -123,5 +123,5 @@ ProxyPassReverse /album/summer-2024/ http://127.0.0.1:8127/
 </Location>
 ```
 
-Before this goes live, check how `auth-proxy.conf` attaches the SSO proxy: by default or per
-Location.
+Before this goes live, check how your site attaches its single-sign-on (if any): by default
+for the whole vHost, or per Location.

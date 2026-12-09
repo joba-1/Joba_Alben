@@ -184,7 +184,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     def page_ctx(request: Request, **kw) -> dict:
         return {"request": request, "title": cfg["instance"]["title"], "lang": lang_of(request),
-                "public": cfg.is_public, **kw}
+                "public": cfg.is_public, "admin_name": cfg["admin"].get("name") or "Admin", **kw}
 
     # ------------------------------------------------------------ login
     @app.get("/healthz")
@@ -237,7 +237,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                            f"Hallo {name},\n\nsoeben hat sich ein Gerät mit deinem Zugang zu „{title}“ angemeldet:\n"
                            f"  {ua[:160]}\n  {time.strftime('%d.%m.%Y %H:%M')}\n\n"
                            f"Warst du das nicht? Dann melde das Gerät unter „Ich → Meine Geräte“ ab "
-                           f"und sag Alex Bescheid: {origin + url('/me')}\n")
+                           f"und sag {cfg['admin'].get('name') or 'dem Admin'} Bescheid: {origin + url('/me')}\n")
         except Exception:
             pass
 
@@ -300,7 +300,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             return RedirectResponse(url("/login"), status_code=303)
         boot = {"root": root, "csrf": s.csrf, "me": {"email": s.user.email, "name": s.user.name,
                 "admin": s.user.is_admin}, "lang": lang_of(request), "title": cfg["instance"]["title"],
-                "version": __version__, "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")}}
+                "version": __version__, "admin_name": cfg["admin"].get("name") or "Admin", "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")}}
         resp = templates.TemplateResponse(request, "app.html", page_ctx(request, boot=json.dumps(boot).replace("<", "\\u003c")))
         return finish(request, resp)
 

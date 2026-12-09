@@ -6,7 +6,7 @@
   <img class="logo" src="{{ url('/static/logo.svg') }}" alt="" width="72" height="72">
   <h1>{{ title }}</h1>
   {% if done %}
-    <p>{{ 'Danke! Alex bekommt deine Anfrage per Mail. Sobald du freigeschaltet bist, kannst du dich mit deiner Adresse anmelden.' if de else 'Thanks! Alex gets your request by mail. Once you are added, you can log in with your address.' }}</p>
+    <p>{{ 'Danke! ' ~ admin_name ~ ' bekommt deine Anfrage per Mail. Sobald du freigeschaltet bist, kannst du dich mit deiner Adresse anmelden.' if de else 'Thanks! ' ~ admin_name ~ ' gets your request by mail. Once you are added, you can log in with your address.' }}</p>
     <p><a href="{{ url('/login') }}">{{ 'Zur Anmeldung' if de else 'To the login' }}</a></p>
   {% else %}
     <p class="muted">{{ 'Dieses Album ist privat. Wenn du dazugehörst, bitte hier um Zugang:' if de else 'This album is private. If you belong to the group, ask for access here:' }}</p>

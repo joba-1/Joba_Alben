@@ -26,7 +26,7 @@ wiederherstellen.
 zeigst. Wer selbst herumblättert, kommt mit ⟲ wieder zurück. 💬 öffnet den Chat. Eigene
 Nachrichten kannst du bearbeiten und löschen, und sie bleiben als Kommentar am Foto.
 
-**Feedback.** 💬 Feedback schickt Alex eine Nachricht.
+**Feedback.** 💬 Feedback schickt dem Admin des Albums eine Nachricht.
 
 **Ich.** Hier siehst du deine angemeldeten Geräte und kannst fremde abmelden.
 
@@ -47,4 +47,4 @@ You can pause, continue and abort uploads, and they resume after interruptions.
 **Present:** ▶ starts a show; others tap "Watch". ⟲ takes you back. 💬 opens the chat, and you can
 edit or delete your own messages.
 
-**Feedback:** "Feedback" sends a message to Alex.
+**Feedback:** "Feedback" sends a message to the album's admin.

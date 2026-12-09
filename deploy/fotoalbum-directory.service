@@ -3,4 +3,6 @@ Description=Regenerate the /album/ directory page
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/fotoalbum/.venv/bin/fotoalbum directory --config-dir /etc/fotoalbum --out /srv/www/htdocs/album/index.html
+Environment=DOCROOT=/srv/www/htdocs
+EnvironmentFile=-/etc/fotoalbum/install.env
+ExecStart=/usr/local/lib/fotoalbum/.venv/bin/fotoalbum directory --config-dir /etc/fotoalbum --out ${DOCROOT}/album/index.html

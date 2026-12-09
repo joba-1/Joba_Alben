@@ -1,4 +1,4 @@
-"""Outgoing mail via the local relay (the server postfix, see wiki local mail relay).
+"""Outgoing mail via a local SMTP relay (e.g. postfix on localhost:25).
 
 backend "smtp" sends; backend "log" only logs (development and tests), and
 keeps the last messages in memory so tests can read login codes.

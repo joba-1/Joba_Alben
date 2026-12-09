@@ -21,7 +21,7 @@ to browsers without AVIF support via `<picture>`.
 ## 2. Seed import (admin CLI)
 
 ```
-fotoalbum --instance summer-2024 import /path/to/photos/2024/04 [--per-page 4]
+fotoalbum --instance summer-2024 import /path/to/photos [--per-page 4]
 ```
 
 Member uploads take the path described in [spec-upload.md](spec-upload.md). The seed import is

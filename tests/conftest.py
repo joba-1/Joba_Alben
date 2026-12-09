@@ -13,11 +13,11 @@ from fotoalbum.web import AppState, create_app
 ORIGIN = "http://testserver"
 SIDECAR = """## File
 
-2024/04/{name}
+2024/07/{name}
 
 ## Technical Data
 
-- Date taken: 2024:04
+- Date taken: 2024:07
 - Described by: test-model
 
 ## Locations
@@ -29,7 +29,7 @@ Porto, Malcesine, Italien (Ort vermutlich)
 
 ## People
 
-Known: Ute, Alex
+Known: Anna, Max
 
 ## Title
 

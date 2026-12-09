@@ -81,7 +81,7 @@ Page titles are text versions with `page_id` set. They are not arrangement ops.
 | `## Titel` / `## Beschreibung` | `text_version` lang `de` (the trailing `Stichwörter:` line goes to `keywords_json`) |
 | `## People` → `Known:` | `people_json` |
 | `## Locations` | `location_json`, including the "vermutlich" (likely) flag |
-| `## Technical Data` → `Date taken` | `taken_at` with precision. `2024:04` means precision month. |
+| `## Technical Data` → `Date taken` | `taken_at` with precision. `2024:07` means precision month. |
 | `## Tags` | `keywords_json` |
 | `## Context` | Not stored per photo; it is the instance context. |
 

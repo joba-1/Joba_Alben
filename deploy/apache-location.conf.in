@@ -1,6 +1,6 @@
 # Fotoalbum instance "@INSTANCE@" — /album/@INSTANCE@/ -> 127.0.0.1:@PORT@
 #
-# Intentionally NOT behind the SSO proxy: the app authenticates its guests itself
+# Must NOT be behind a single-sign-on / auth proxy: the app authenticates its guests itself
 # (email code + device cookie, see docs/spec-auth.md in the fotoalbum repo).
 # Apache >= 2.4.47: upgrade=websocket proxies the live-show WebSocket.
 RedirectMatch permanent ^/album/@INSTANCE@$ /album/@INSTANCE@/

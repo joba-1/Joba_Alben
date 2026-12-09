@@ -1,7 +1,7 @@
 // Fotoalbum single-page app: routing, header, push updates (spec-ui §1).
 
 import { h, api, u, boot, toast, modal, fmtReady, fmtTs, ROOT } from './util.js';
-import { t, setLang, lang as curLang } from './i18n.js';
+import { t, setLang, setAdminName, lang as curLang } from './i18n.js';
 import { AlbumView } from './albumview.js';
 import { PhotoView } from './photoview.js';
 import { ArrangeView } from './arrangeview.js';
@@ -13,6 +13,7 @@ class App {
     this.me = boot.me;
     this.u = u;
     setLang(boot.lang);
+    setAdminName(boot.admin_name);
     this.lang = boot.lang;
     this.album = null;
     this.order = [];

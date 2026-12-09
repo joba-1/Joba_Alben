@@ -210,7 +210,7 @@ export class Live {
     }
   }
 
-  // "Alex" or "Alex (Gerät 2)" when one person is in the show on several devices
+  // "Anna" or "Anna (2)" when one person is in the show on several devices
   label(m) {
     const same = (this.members?.members || []).filter(x => x.email === m.email);
     if (same.length < 2) return m.name;

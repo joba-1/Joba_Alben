@@ -88,8 +88,8 @@ These cover spec-auth R4, R5, R6 and R11, with a test each:
 .venv/bin/python -m pytest -q                       # unit + integration (54 tests, ~25 s)
 .venv/bin/fotoalbum --config dev.yaml serve --mount # dev server with mail backend "log"
 export ADMIN_EMAIL=<admin.email of dev.yaml>   # presenter/second browser in the E2E scripts
-export PW_CHROMIUM=~/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
-B=http://127.0.0.1:8127/album/summer-2024; LOG=<server log>; OUT=<screenshot dir>
+export PW_CHROMIUM=<path to a Chromium headless shell>   # optional; default: Playwright's own browser
+B=http://127.0.0.1:<dev port>/album/<instance>; LOG=<server log>; OUT=<screenshot dir>
 .venv/bin/python tests/e2e/smoke.py      $B $LOG $OUT   # views on desktop + phone, screenshots
 .venv/bin/python tests/e2e/upload_e2e.py $B $LOG $OUT   # throttled upload, pause/continue, live push, dedupe
 .venv/bin/python tests/e2e/live_e2e.py   $B $LOG $OUT   # presenter + phone watcher, look around, chat, full view
@@ -99,13 +99,13 @@ The E2E scripts read the login codes from the dev server log, which the `log` ma
 The app's CSP forbids string eval, so the scripts poll from Python rather than using Playwright's
 `wait_for_function`.
 
-## Status 2026-12-09 (0.3.0)
+## Status 2026-12-09 (1.0.0)
 
-- pytest: 54 passing.
-- The E2E scripts smoke, upload and live pass against the dev instance (seed: the photo library
-  `Photos/2024/04`, 52 photos).
+- pytest: 64 passing.
+- The E2E scripts (smoke, upload, live with two people and with one login on two devices,
+  full view, dialogs) pass against a dev instance seeded with 52 photos that have PhotoSync
+  sidecars.
 - The PhotoSync integration was verified against the real pipeline with a **copy** of the faces
-  DB: faces got known names, local LLM produced the de+en texts, and the worker turned them into
-  AI text versions.
-- Not yet run: WebKit/Safari, and real phones over the internet. The open steps are listed in
-  `docs/spec.md` §7.
+  DB: faces got known names, the local LLM produced the de+en texts, and the worker turned them
+  into AI text versions.
+- Not yet run: WebKit/Safari, and real phones over the internet.

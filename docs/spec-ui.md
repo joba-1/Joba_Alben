@@ -99,7 +99,7 @@ dashed outline and a banner that says "Arrange mode — changes apply for everyo
 💬 is always in the header. It opens a small sheet with a text field and a category (idea ·
 problem · question · other). The **context** is attached automatically and shown openly: album,
 page or photo, and device and browser. The text is stored and mailed to the admin. A
-confirmation says "Thanks, Alex gets this by email."
+confirmation says "Thanks, <admin> gets this by email" (the admin name comes from the config).
 
 ## 8. Visual and accessibility
 

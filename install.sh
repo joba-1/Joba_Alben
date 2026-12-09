@@ -1,14 +1,27 @@
 #!/usr/bin/env bash
-# Fotoalbum: install / update one instance on the server (docs/admin.md). Idempotent.
+# Fotoalbum: install / update one instance (docs/admin.md). Idempotent.
 #
 #   sudo ./install.sh <instance> [port]      e.g. sudo ./install.sh summer-2024 8127
 #
 # Installs code + uv venv to /usr/local/lib/fotoalbum (shared by all instances),
 # the service user `fotoalbum`, /etc/fotoalbum/<instance>.yaml (from the example,
 # only if missing), the generated PhotoSync config, data dir, systemd units, the
-# Apache location file and the /album/ directory page. Apache is NOT reloaded
-# automatically: a reload drops all login sessions of the other apps.
+# Apache location file and the /album/ directory page. Apache is not reloaded
+# automatically (a reload may disturb other sites on the same server).
+#
+# Site-specific paths come from /etc/fotoalbum/install.env (optional, KEY=value):
+#   APACHE_CONF_DIR   where Apache includes extra config  (default: none -> files are only
+#                     written to /etc/fotoalbum/apache/ for you to include)
+#   DOCROOT           web root for the /album/ directory page  (default /srv/www/htdocs)
+#   BACKUP_DIR        backup target, one subdirectory per instance  (default /var/backups/fotoalbum)
+#   PHOTOSYNC_CONFIG  PhotoSync's system config   (default /etc/photo-sync/config.yaml)
+#   PHOTOSYNC_STATE   PhotoSync service home with the face models (default /var/lib/photo-sync)
 set -euo pipefail
+[ -f /etc/fotoalbum/install.env ] && . /etc/fotoalbum/install.env
+APACHE_CONF_DIR=${APACHE_CONF_DIR:-}
+DOCROOT=${DOCROOT:-/srv/www/htdocs}
+PHOTOSYNC_CONFIG=${PHOTOSYNC_CONFIG:-/etc/photo-sync/config.yaml}
+PHOTOSYNC_STATE=${PHOTOSYNC_STATE:-/var/lib/photo-sync}
 
 INST=${1:?usage: sudo ./install.sh <instance> [port]}
 PORT=${2:-8127}
@@ -42,7 +55,7 @@ if ! grep -qs "^home = $UVPY/cpython-$PYTHON_VERSION-" "$PREFIX/.venv/pyvenv.cfg
     UV_PYTHON_INSTALL_DIR=$UVPY uv venv --quiet --clear --managed-python --python "$PYTHON_VERSION" "$PREFIX/.venv"
 fi
 UV_PYTHON_INSTALL_DIR=$UVPY UV_NO_CONFIG=1 uv pip install --quiet --python "$PREFIX/.venv/bin/python" "$PREFIX"
-if command -v semanage >/dev/null; then   # keep the service out of init_t (port plan rule)
+if command -v semanage >/dev/null; then   # SELinux: label the venv binaries so the service does not run as init_t
     semanage fcontext -a -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?" 2>/dev/null ||
         semanage fcontext -m -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?"
     restorecon -R "$PREFIX/.venv/bin" "$UVPY" || true
@@ -53,16 +66,16 @@ if [ ! -f "$ETC/$INST.yaml" ] && [ -f "$SRC/$INST.local.yaml" ]; then
     install -m 640 -g $APP_USER "$SRC/$INST.local.yaml" "$ETC/$INST.yaml"   # prepared, gitignored config
     log "   installed from $INST.local.yaml"
 elif [ ! -f "$ETC/$INST.yaml" ]; then
-    sed -e "s/^  name: summer-2024/  name: $INST/" -e "s|/summer-2024|/$INST|g" -e "s/port: 8127/port: $PORT/" \
+    sed -e "s/summer-2024/$INST/g" -e "s/port: 8127/port: $PORT/" \
         "$SRC/config.example.yaml" > "$ETC/$INST.yaml"
     chmod 640 "$ETC/$INST.yaml"; chgrp $APP_USER "$ETC/$INST.yaml"
     log "   created - edit admin, users, mail.from before starting!"
 fi
 
 log "5) PhotoSync access (models, faces DB, geocode cache)"
-if [ -f /etc/photo-sync/config.yaml ]; then
-    "$PREFIX/.venv/bin/fotoalbum" --config "$ETC/$INST.yaml" photosync-config --out "$ETC/$INST.photo-sync.yaml"
-    [ -d $STATE/.insightface ] || { [ -d /var/lib/photo-sync/.insightface ] && rsync -a /var/lib/photo-sync/.insightface $STATE/; }
+if [ -f "$PHOTOSYNC_CONFIG" ]; then
+    "$PREFIX/.venv/bin/fotoalbum" --config "$ETC/$INST.yaml" photosync-config --base "$PHOTOSYNC_CONFIG" --out "$ETC/$INST.photo-sync.yaml"
+    [ -d $STATE/.insightface ] || { [ -d "$PHOTOSYNC_STATE/.insightface" ] && rsync -a "$PHOTOSYNC_STATE/.insightface" $STATE/; }
     chown -R $APP_USER:$APP_USER $STATE/.insightface 2>/dev/null || true
     mapfile -t DIRS < <("$PREFIX/.venv/bin/python" - "$ETC/$INST.photo-sync.yaml" <<'PY'
 import sys, yaml
@@ -93,7 +106,7 @@ PY
     install -m 644 /tmp/fotoalbum-paths.conf /etc/systemd/system/fotoalbum@.service.d/paths.conf
     rm -f /tmp/fotoalbum-paths.conf
 else
-    log "   no /etc/photo-sync/config.yaml - uploads get no AI descriptions (photosync.enabled: false)"
+    log "   no $PHOTOSYNC_CONFIG - uploads get no AI descriptions (photosync.enabled: false)"
 fi
 
 log "6) systemd units"
@@ -105,13 +118,18 @@ systemctl enable --now fotoalbum-directory.path "fotoalbum-backup@$INST.timer"
 systemctl enable "fotoalbum@$INST.service"
 systemctl restart "fotoalbum@$INST.service"
 
-log "7) Apache location + /album/ directory page (reload Apache yourself)"
-sed -e "s/@INSTANCE@/$INST/g" -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-location.conf.in" \
-    > "/etc/apache2/conf.d/fotoalbum-$INST.conf"
-install -m 644 "$SRC/deploy/apache-directory.conf" /etc/apache2/conf.d/fotoalbum-directory.conf
-install -d -m 755 /srv/www/htdocs/album
+log "7) Apache config + /album/ directory page (reload Apache yourself)"
+OUT=${APACHE_CONF_DIR:-$ETC/apache}
+install -d "$OUT"
+sed -e "s/@INSTANCE@/$INST/g" -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-location.conf.in" > "$OUT/fotoalbum-$INST.conf"
+sed -e "s|@DOCROOT@|$DOCROOT|g" "$SRC/deploy/apache-directory.conf" > "$OUT/fotoalbum-directory.conf"
+install -d -m 755 "$DOCROOT/album"
 systemctl start fotoalbum-directory.service
-apachectl configtest && log "   apache config OK - activate with: sudo systemctl reload apache2"
+if [ -n "$APACHE_CONF_DIR" ]; then
+    apachectl configtest && log "   apache config OK - activate with: sudo systemctl reload apache2"
+else
+    log "   include $OUT/*.conf in your HTTPS vhost (or set APACHE_CONF_DIR), then reload Apache"
+fi
 
 sleep 2
 curl -sf "http://127.0.0.1:$PORT/healthz" && echo && log "fotoalbum@$INST is up"

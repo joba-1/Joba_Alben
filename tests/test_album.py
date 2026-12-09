@@ -25,9 +25,9 @@ def test_import_placement(state):
     assert layout(state.db) == [[1, 2, 3], [4, 5, 6]]
     d = album.photo_detail(state.db, 1, {})
     assert d["title"] == {"de": "Titel 0", "en": "Title 0"}
-    assert d["people"] == ["Ute", "Alex"]
+    assert d["people"] == ["Anna", "Max"]
     assert d["location"]["likely"] is True and d["location"]["city"] == "Malcesine"
-    assert d["taken"] == "2024-04" and d["taken_precision"] == "month"
+    assert d["taken"] == "2024-07" and d["taken_precision"] == "month"
     assert "Hafen" in d["keywords"]
 
 
@@ -134,7 +134,7 @@ def test_download_original(ute, state):
     r = ute.get("/dl/1")
     assert r.status_code == 200
     assert "attachment" in r.headers["content-disposition"]
-    assert "2024-04_Titel-0.jpg" in r.headers["content-disposition"]
+    assert "2024-07_Titel-0.jpg" in r.headers["content-disposition"]
 
 
 def test_feedback_mailed(ute, state):
