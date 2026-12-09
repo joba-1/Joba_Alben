@@ -26,7 +26,11 @@ export class PhotoView {
     if (full) this.openFull();
   }
 
+  // the view needs a redraw when the photo to show is not the one drawn
+  stale() { return !this.shown || this.shown.id !== this.id || !this.el || !this.el.isConnected; }
+
   unmount() {
+    this.shown = null;
     removeEventListener('keydown', this._onKey);
     removeEventListener('resize', this._onResize);
     if (this.pswp) { const p = this.pswp; this.pswp = null; p.close(); }
@@ -50,6 +54,7 @@ export class PhotoView {
   render() {
     const { i, prev, next, cur } = this.neighbours();
     if (!cur) { this.app.navigate('/', true); return; }
+    this.shown = cur;  // what is actually drawn; the full view may move this.id ahead
     this.img = h('img', { class: 'main', alt: '', draggable: 'false', src: imgUrl(cur.sha, 'display') });
     this.stage = h('div', { class: 'stage', style: { background: `color-mix(in srgb, ${cur.color} 30%, #0d0d0c)` } }, this.img);
     const btnPrev = h('button', { class: 'edge prev', 'aria-label': t('prev'), disabled: !prev, onclick: () => this.step(-1) }, '‹');
@@ -69,8 +74,9 @@ export class PhotoView {
   }
 
   fit() {
-    if (!this.stage) return;
-    const cur = this.neighbours().cur; if (!cur) return;
+    // size by the drawn photo, never by this.id (which the full view advances while swiping)
+    const cur = this.shown;
+    if (!this.stage || !cur) return;
     const W = this.stage.clientWidth, H = this.stage.clientHeight;
     const s = Math.min(W / cur.w, H / cur.h);
     Object.assign(this.img.style, { width: Math.round(cur.w * s) + 'px', height: Math.round(cur.h * s) + 'px' });

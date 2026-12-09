@@ -86,10 +86,14 @@ class App {
 
     // staying in the photo view: only switch photo / full mode
     if (next === this.views.photo && this.view === next) {
-      if (full) { if (next.id !== arg) { next.id = arg; next.render(); } next.openFull(); }
-      else {
+      if (full) {
+        if (next.id !== arg) next.id = arg;
+        if (!next.pswp && next.stale()) next.render();
+        next.openFull();
+      } else {
         if (next.pswp) { const ps = next.pswp; next.pswp = null; ps.close(); }
-        if (next.id !== arg) { next.id = arg; next.render(); }
+        next.id = arg;
+        if (next.stale()) next.render();  // e.g. back from a full view that was swiped
       }
       this.updateHeader();
       this.live.onLocalNav();
