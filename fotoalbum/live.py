@@ -139,10 +139,6 @@ class Live:
         elif t == "show.state":
             if limiter.hit("show_state", c.email, 50, 10):
                 await self.state(c, msg)
-        elif t == "show.recall":
-            s = self._show_of(c)
-            if s and self._is_presenter(s, c):
-                await self.to_show(s, {"t": "show.recall", "show": s.id})
         elif t == "show.handover":
             await self.handover(c, msg.get("to"))
         elif t == "show.takeover":

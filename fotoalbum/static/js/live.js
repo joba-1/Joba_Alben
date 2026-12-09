@@ -62,9 +62,6 @@ export class Live {
         if (m.next) this.prefetch(m.next);
         if (this.following && !this.isPresenter()) this.apply(m);
         break;
-      case 'show.recall':
-        if (this.show && m.show === this.show.id && !this.isPresenter()) { this.setFollow(true); }
-        break;
       case 'show.ended':
         if (this.show && m.show === this.show.id) {
           toast(m.reason === 'presenter_gone' ? t('showEndedGone') : t('showEnded'));
@@ -197,7 +194,6 @@ export class Live {
       bar.append(h('div', { class: 'lb-row' }, h('span', { class: 'dot live' }),
         // watchers = those following; whoever browses on their own is counted separately
         h('span', { class: 'grow', text: `${t('youPresent')} · ${fol} ${t('watchersN')}${watchers.length - fol > 0 ? ` · ${watchers.length - fol} ${t(watchers.length - fol === 1 ? 'lookingAround' : 'lookingAroundN')}` : ''}` }),
-        watchers.length && fol < watchers.length ? btn('⟲ ' + t('recallAll'), () => this.send({ t: 'show.recall' })) : null,
         watchers.length ? btn(t('handover'), () => this.handover()) : null,
         chatBtn(), btn(t('endShow'), () => this.end())));
     } else if (mem.presenter_gone) {

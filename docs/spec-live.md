@@ -56,17 +56,17 @@ view are sent as normalised coordinates, at most 4 per second, so watchers see t
 
 - **Joining.** The watcher's view jumps to the presenter's current state, and the chat shows
   the last 50 messages.
-- **Watcher input.** Any navigation by a following watcher (swipe, tap) switches them to
-  *looking around*. ⟲ returns them to following, and so does a new state from the presenter
-  after the watcher has been idle for 30 s (configurable, can be switched off).
+- **Watcher input.** Real input by a following watcher (tap, swipe, key) switches them to
+  *looking around*; programmatic scrolling never does. Only ⟲ brings them back.
 - **Presenter leaves.** If the presenter disconnects, the show waits 2 min and then offers the
   role to the watchers ("take over"). If nobody takes over within 10 min, the show ends.
 - **Chat panel.**
   - Wide screens: a right sidebar.
   - Phones: a pull-up sheet with an unread badge.
   - New messages also appear as short-lived toasts over the photo, so the photo stays visible.
-- **Presenter extras:** the watcher count and who is following, and a "⟲ bring everyone back"
-  button that resets all watchers to following.
+- **Presenter extras:** the number of watchers (those following) and how many browse on their
+  own. There is deliberately **no** "bring everyone back": watchers decide themselves when to
+  return with ⟲ (owner decision 2026-12-09).
 - **Editing your own messages.** Authors can edit or delete their messages at any time, during the show and later as photo comments. Edited messages show "(edited)", and deleted ones "Message deleted", keeping the slot so the conversation still makes sense. The text of deleted messages is removed from the DB, not just hidden.
 - **The presenter is a device, not a person.** Presenter and following state belong to the
   WebSocket connection, and the server sends each connection its id in `hello`. The same person
