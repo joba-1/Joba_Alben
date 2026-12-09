@@ -45,6 +45,7 @@ log "2) code -> $PREFIX"
 install -d $PREFIX
 rsync -a --delete --exclude .venv/ --exclude .git/ --exclude __pycache__/ --exclude 'data*/' \
       --exclude dev.yaml --exclude '*.local.yaml' --exclude tests/ --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
+rm -rf "$PREFIX/tests"          # development only (excluded above, so --delete keeps old copies)
 chown -R root:root $PREFIX
 
 log "3) venv (uv-managed python, shared in /usr/local/lib/python)"
@@ -55,6 +56,7 @@ if ! grep -qs "^home = $UVPY/cpython-$PYTHON_VERSION-" "$PREFIX/.venv/pyvenv.cfg
     UV_PYTHON_INSTALL_DIR=$UVPY uv venv --quiet --clear --managed-python --python "$PYTHON_VERSION" "$PREFIX/.venv"
 fi
 UV_PYTHON_INSTALL_DIR=$UVPY UV_NO_CONFIG=1 uv pip install --quiet --python "$PREFIX/.venv/bin/python" "$PREFIX"
+rm -rf "$PREFIX/build" "$PREFIX"/*.egg-info   # build leftovers of the non-editable install
 if command -v semanage >/dev/null; then   # SELinux: label the venv binaries so the service does not run as init_t
     semanage fcontext -a -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?" 2>/dev/null ||
         semanage fcontext -m -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?"
