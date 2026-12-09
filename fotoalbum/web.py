@@ -24,6 +24,8 @@ from .config import Config
 from .db import Database
 from .hub import Client, Hub
 from .mailer import Mailer
+from .upload import UploadError, Uploads
+from .worker import Worker
 
 log = logging.getLogger("fotoalbum.web")
 HERE = Path(__file__).parent
@@ -52,6 +54,8 @@ class AppState:
         self.auth = Auth(cfg, self.db, self.mailer, _secret(self.db))
         self.limiter = RateLimiter()
         self.hub = Hub()
+        self.uploads = Uploads(cfg, self.db)
+        self.worker = Worker(cfg, self.db, notify=self.hub.broadcast_threadsafe, mailer=self.mailer)
 
     def names(self) -> dict[str, str]:
         return {e: u.name for e, u in self.cfg.users().items()}
@@ -66,12 +70,20 @@ def client_ip(request_or_ws, cfg: Config) -> str:
     return peer
 
 
-def create_app(cfg: Config, state: AppState | None = None) -> FastAPI:
+def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = True) -> FastAPI:
     st = state or AppState(cfg)
     @asynccontextmanager
     async def lifespan(_app):
         st.hub.loop = asyncio.get_running_loop()
+        if start_worker:
+            st.worker.start()
+        try:
+            st.auth.cleanup()
+            st.uploads.cleanup()
+        except Exception:
+            log.exception("cleanup")
         yield
+        st.worker.stop()
 
     app = FastAPI(title="fotoalbum", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
@@ -422,6 +434,110 @@ def create_app(cfg: Config, state: AppState | None = None) -> FastAPI:
             raise HTTPException(404)
         st.auth.revoke_session(sid)
         await st.hub.kick_session(sid)
+        return {"ok": True}
+
+    # ------------------------------------------------------------ uploads (spec-upload.md §2)
+    def upload_error(e: UploadError) -> JSONResponse:
+        return JSONResponse({"error": e.code, **e.extra}, status_code=e.status,
+                            headers={"Upload-Offset": str(e.extra["offset"])} if "offset" in e.extra else None)
+
+    @app.post("/api/uploads")
+    async def up_create(request: Request):
+        s = need(request)
+        need_csrf(request, s)
+        d = await body_json(request, 4000)
+        if not st.limiter.hit("up_create", s.user.email, 1200, 3600):
+            raise HTTPException(429)
+        try:
+            res = st.uploads.create(s.user.email, d)
+        except UploadError as e:
+            return upload_error(e)
+        return JSONResponse(res, status_code=200 if "duplicate" in res else 201)
+
+    @app.get("/api/uploads")
+    def up_mine(request: Request):
+        s = need(request)
+        return st.uploads.mine(s.user.email)
+
+    @app.head("/api/uploads/{uid}")
+    def up_head(uid: str, request: Request):
+        s = need(request)
+        try:
+            off = st.uploads.offset(uid, s.user.email)
+        except UploadError as e:
+            return upload_error(e)
+        return Response(headers={"Upload-Offset": str(off)})
+
+    @app.patch("/api/uploads/{uid}")
+    async def up_patch(uid: str, request: Request):
+        s = need(request)
+        need_csrf(request, s)
+        if not st.limiter.hit("up_chunk", s.user.email, 600, 60):
+            raise HTTPException(429)
+        try:
+            offset = int(request.headers.get("upload-offset", "-1"))
+        except ValueError:
+            raise HTTPException(400)
+        limit = int(cfg["upload"]["chunk_mb"] * 1024 * 1024)
+        chunks = []
+        n = 0
+        async for part in request.stream():
+            n += len(part)
+            if n > limit:
+                raise HTTPException(413, "chunk too large")
+            chunks.append(part)
+        try:
+            new = await asyncio.to_thread(st.uploads.append, uid, s.user.email, offset, b"".join(chunks))
+        except UploadError as e:
+            return upload_error(e)
+        return Response(status_code=204, headers={"Upload-Offset": str(new)})
+
+    @app.post("/api/uploads/{uid}/complete")
+    async def up_complete(uid: str, request: Request):
+        s = need(request)
+        need_csrf(request, s)
+        try:
+            res = await asyncio.to_thread(st.uploads.complete, uid, s.user.email)
+        except UploadError as e:
+            return upload_error(e)
+        st.worker.wake()
+        return res
+
+    @app.delete("/api/uploads/{uid}")
+    def up_delete(uid: str, request: Request):
+        s = need(request)
+        need_csrf(request, s)
+        try:
+            st.uploads.abort(uid, s.user.email)
+        except UploadError as e:
+            return upload_error(e)
+        return {"ok": True}
+
+    @app.post("/api/photo/{pid}/location")
+    async def photo_location_remove(pid: int, request: Request):
+        """keep -> remove afterwards (spec-upload §5); irreversible."""
+        s = need(request)
+        need_csrf(request, s)
+        ph = st.db.q1("SELECT * FROM photo WHERE id=?", (pid,))
+        if not ph:
+            raise HTTPException(404)
+        if ph["uploader"] != s.user.email and not s.user.is_admin:
+            raise HTTPException(403)
+        if ph["location_policy"] == "remove":
+            return {"ok": True}
+        src = cfg.data_dir / "library" / ph["rel_path"]
+        await asyncio.to_thread(media.strip_location, src)
+        exif = json.loads(ph["exif_json"] or "{}")
+        exif.pop("lat", None)
+        exif.pop("lon", None)
+        sc = src.with_name(src.name + ".txt")
+        if sc.exists():
+            txt = sc.read_text(encoding="utf-8")
+            txt = re.sub(r"## Locations\n.*?(?=\n## |\Z)", "", txt, flags=re.S)
+            sc.write_text(txt, encoding="utf-8")
+        with st.db.tx() as c:
+            c.execute("UPDATE photo SET location_policy='remove', location_json=NULL, exif_json=?, bytes=? WHERE id=?",
+                      (json.dumps(exif), src.stat().st_size, pid))
         return {"ok": True}
 
     # ------------------------------------------------------------ media

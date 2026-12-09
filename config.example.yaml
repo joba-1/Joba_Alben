@@ -39,13 +39,15 @@ auth:
 upload:
   max_photos: 400
   max_file_mb: 60
-  chunk_mb: 2
+  chunk_mb: 1                        # small chunks: a pause or a dropped line loses at most this much
   default_location: remove           # pre-selected choice in the upload dialog: keep | remove
 
-photosync:
-  enabled: false
-  cmd: /usr/local/bin/photo-sync
-  config: /etc/fotoalbum/summer-2024.photo-sync.yaml
+photosync:                           # AI titles/descriptions, faces, places for uploads (spec-upload §4)
+  enabled: true
+  # PhotoSync's own python, NOT /usr/local/bin/photo-sync (that wrapper forces its own config and user)
+  cmd: /usr/local/lib/photo-sync/.venv/bin/python /usr/local/lib/photo-sync/photo_sync.py
+  cwd: /usr/local/lib/photo-sync
+  config: /etc/fotoalbum/summer-2024.photo-sync.yaml   # generate: fotoalbum --instance summer-2024 photosync-config
 
 mail:
   backend: smtp                      # smtp | log (log: development, codes only in the log)

@@ -91,6 +91,8 @@ export class PhotoView {
       d.location ? h('div', { class: 'where' }, '📍 ', d.location.display || [d.location.name, d.location.city].filter(Boolean).join(', '),
         d.location.likely ? h('small', { class: 'muted', text: ` (${t('likely')})` }) : null,
         d.exif.lat != null ? h('a', { class: 'small', href: `https://www.openstreetmap.org/?mlat=${d.exif.lat}&mlon=${d.exif.lon}#map=14/${d.exif.lat}/${d.exif.lon}`, target: '_blank', rel: 'noopener noreferrer', text: ' ↗ OSM' }) : null) : null,
+      d.location && (d.uploader_email === this.app.me.email || this.app.me.admin)
+        ? h('button', { class: 'link small', onclick: () => this.removeLocation(d) }, '✕ ', t('removeLocation')) : null,
       d.people.length ? h('div', { class: 'people' }, d.people.map(p => h('span', { class: 'chip', text: p }))) : null);
     const comments = h('section', { class: 'comments' }, h('h3', { text: t('comments') }),
       d.comments.length ? d.comments.map(c => h('div', { class: 'comment' + (c.deleted ? ' deleted' : '') },
@@ -178,6 +180,14 @@ export class PhotoView {
     }
     show(current);
     await modal(`${t('versions')} – ${t(field)}`, h('div', { class: 'vwrap' }, list, preview), [{ label: t('close'), value: 'close' }]);
+  }
+
+  async removeLocation(d) {
+    const r = await modal(t('removeLocation'), h('p', { text: t('removeLocationConfirm') }),
+      [{ label: t('cancel'), value: 'no' }, { label: t('removeLocation'), value: 'yes', primary: true }]);
+    if (r !== 'yes') return;
+    try { await api('POST', `/api/photo/${d.id}/location`); this.invalidate(d.id); this.fillPanel(); }
+    catch { toast(t('error'), { error: true }); }
   }
 
   techBlock(d) {

@@ -6,6 +6,7 @@ mtime changes, so inviting or uninviting someone needs no restart.
 
 from __future__ import annotations
 
+import copy
 import os
 import threading
 from dataclasses import dataclass, field
@@ -39,8 +40,8 @@ DEFAULTS: dict[str, Any] = {
         "codes_global_day": 100,
         "verify_per_ip_hour": 30,
     },
-    "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 2, "default_location": "remove"},
-    "photosync": {"enabled": False, "cmd": "photo-sync", "config": ""},
+    "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": "remove"},
+    "photosync": {"enabled": False, "cmd": "", "cwd": "", "config": ""},
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
     "ui": {"default_lang": "de", "photos_per_new_page": 4},
@@ -48,7 +49,7 @@ DEFAULTS: dict[str, Any] = {
 
 
 def _merge(base: dict, over: dict) -> dict:
-    out = dict(base)
+    out = copy.deepcopy(base)  # never share nested dicts with DEFAULTS
     for k, v in (over or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _merge(out[k], v)

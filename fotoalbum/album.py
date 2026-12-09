@@ -56,7 +56,8 @@ def album_state(db: Database, names: dict[str, str]) -> dict:
     for p in db.q("SELECT id, position FROM page ORDER BY position"):
         photos = []
         for ph in db.q("SELECT id, sha256, width, height, dominant_rgb, status, uploader, taken_at,"
-                       " taken_precision FROM photo WHERE page_id=? AND deleted_at IS NULL ORDER BY position",
+                       " taken_precision FROM photo WHERE page_id=? AND deleted_at IS NULL AND status<>'new'"
+                       " ORDER BY position",
                        (p["id"],)):
             t = texts.get(ph["id"], {})
             photos.append({

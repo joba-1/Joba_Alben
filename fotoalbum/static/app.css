@@ -203,3 +203,28 @@ dialog.modal blockquote { margin: 0; padding: .5em .8em; background: var(--chip)
 .toast.out { opacity: 0; }
 .toast .link { color: inherit; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- uploads (spec-upload §1) */
+.dropzone { position: fixed; inset: 0; z-index: 9000; display: none; place-items: center; background: color-mix(in srgb, var(--accent) 25%, rgba(0,0,0,.55)); color: #fff; text-align: center; pointer-events: none; }
+.dropzone.on { display: grid; }
+.dropzone > div { border: 3px dashed #fff; border-radius: 20px; padding: 40px 60px; }
+.dropzone .big { font-size: 4rem; line-height: 1; }
+.upload-dialog { display: grid; gap: .6em; }
+.upload-dialog fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: .5em; }
+.upload-dialog label { display: grid; gap: .3em; }
+label.radio { display: flex; gap: .6em; align-items: flex-start; cursor: pointer; }
+label.radio input { width: auto; margin-top: .35em; }
+.uqueue { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 50; width: min(380px, calc(100vw - 24px)); background: var(--paper); border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--line); display: flex; flex-direction: column; max-height: 55vh; }
+.uq-head { display: flex; align-items: center; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--line); }
+.uq-sum { font-weight: 600; color: var(--ink); }
+.uqueue.min .uq-list { display: none; }
+.uq-list { overflow-y: auto; padding: 4px 10px 8px; }
+.uq-item { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.uq-name { font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uq-row { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.uq-btns button.icon { min-height: 30px; min-width: 30px; }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.uq-item[data-state="done"] .bar i, .uq-item[data-state="duplicate"] .bar i { background: #3c9a5f; }
+.uq-item[data-state="failed"] .bar i { background: var(--danger); }
+.uq-item[data-state="paused"] .bar i { background: var(--muted); }

@@ -5,6 +5,7 @@ import { t, setLang, lang as curLang } from './i18n.js';
 import { AlbumView } from './albumview.js';
 import { PhotoView } from './photoview.js';
 import { ArrangeView } from './arrangeview.js';
+import { Uploader } from './upload.js';
 
 class App {
   constructor() {
@@ -26,6 +27,7 @@ class App {
     this.header = this.buildHeader();
     this.main = h('main', { id: 'main' });
     this.root.replaceChildren(this.header, this.main);
+    this.uploader = new Uploader(this);
     addEventListener('popstate', () => this.route());
     this.route();
     this.connect();
@@ -102,6 +104,7 @@ class App {
     this.btnBack = h('button', { class: 'hbtn back', title: t('album'), onclick: () => {
       if (this.view === this.views.photo) this.backToAlbum(this.views.photo.id); else this.navigate('/');
     } }, h('span', { text: '←' }), h('span', { class: 'lbl', text: t('album') }));
+    const up = h('button', { class: 'hbtn', title: t('upload'), onclick: () => this.uploadMenu() }, h('span', { text: '⬆' }), h('span', { class: 'lbl', text: t('upload') }));
     const fb = h('button', { class: 'hbtn', title: t('feedback'), onclick: () => this.feedback() }, h('span', { text: '💬' }), h('span', { class: 'lbl', text: t('feedback') }));
     const me = h('button', { class: 'hbtn', title: t('me'), onclick: () => this.navigate('/me') }, h('span', { text: '👤' }), h('span', { class: 'lbl', text: this.me.name }));
     this.status = h('span', { class: 'conn', title: '' });
@@ -109,7 +112,7 @@ class App {
       this.btnBack,
       h('a', { class: 'brand', href: u('/'), onclick: (e) => { e.preventDefault(); this.navigate('/'); } },
         h('img', { src: u('/static/logo.svg'), alt: '', width: 28, height: 28 }), h('span', { class: 'lbl', text: boot.title })),
-      h('span', { class: 'grow' }), this.status, this.btnArrange, fb, me);
+      h('span', { class: 'grow' }), this.status, up, this.btnArrange, fb, me);
   }
 
   updateHeader() {
@@ -117,6 +120,17 @@ class App {
     this.btnBack.hidden = inAlbum;
     this.btnArrange.hidden = !inAlbum;
     document.body.dataset.view = this.view === 'me' ? 'me' : Object.keys(this.views).find(k => this.views[k] === this.view);
+  }
+
+  async uploadMenu() {
+    const folderOk = 'webkitdirectory' in document.createElement('input') && !/Android|iPhone|iPad/.test(navigator.userAgent);
+    const r = await modal(t('uploadTitle'), h('p', { class: 'muted', text: t('uploadOr') }), [
+      { label: t('cancel'), value: 'no' },
+      folderOk ? { label: '📁 ' + t('uploadFolder'), value: 'folder' } : null,
+      { label: '🖼 ' + t('uploadFiles'), value: 'files', primary: true },
+    ].filter(Boolean));
+    if (r === 'files') this.uploader.pick(false);
+    else if (r === 'folder') this.uploader.pick(true);
   }
 
   // ---------------------------------------------------------------- feedback (spec-ui §7)
