@@ -93,7 +93,8 @@ def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, ke
     Worker(cfg, db).reread_sidecars()
     if missing_de:
         ids = ",".join(map(str, missing_de))
-        log.warning("no German translation for photo(s) %s - repeat with: fotoalbum redescribe --photos %s", ids, ids)
+        log.warning("no German translation for photo(s) %s - repeat with: fotoalbum redescribe --photos %s%s",
+                    ids, ids, " --translate-only" if translate_only else "")
     if not keep_tmp:
         shutil.rmtree(tmp, ignore_errors=True)
     return done
