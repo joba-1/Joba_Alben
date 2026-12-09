@@ -1,15 +1,16 @@
 // Album view: pages like a printed album; spreads on wide screens, one page per
 // screen on phones; native scroll-snap for swiping (spec-ui §2).
 
-import { h, imgUrl, boot } from './util.js';
-import { t, pick } from './i18n.js';
+import { h, imgUrl, boot, api, modal, toast, fmtTs, wordDiff, ApiError } from './util.js';
+import { t, pick, lang } from './i18n.js';
 import { layoutPage } from './layout.js';
 
 export function isWide() { return innerWidth >= 1100 && innerWidth > innerHeight * 1.15; }
 
-// sheets: arrays of page indexes; on wide screens the title page (-1) pairs with page 0
+// sheets: arrays of page indexes; -1 is the title page (album description).
+// Wide screens pair it with page 0 like a book; phones show it as the first screen.
 export function sheetsFor(nPages, wide) {
-  if (!wide) return Array.from({ length: nPages }, (_, i) => [i]);
+  if (!wide) return [[-1], ...Array.from({ length: nPages }, (_, i) => [i])];
   const out = [[-1, 0]];
   for (let i = 1; i < nPages; i += 2) out.push(i + 1 < nPages ? [i, i + 1] : [i]);
   return out;
@@ -63,12 +64,54 @@ export class AlbumView {
 
   titlePage() {
     const n = this.app.album.pages.reduce((a, p) => a + p.photos.length, 0);
+    const [desc, fb] = pick(this.app.album.description);
     return h('div', { class: 'page titlepage' },
       h('div', { class: 'tp-inner' },
         h('img', { src: this.app.u('/static/logo.svg'), alt: '', width: 96, height: 96 }),
         h('h1', { text: boot.title }),
+        h('div', { class: 'tp-desc' + (desc ? '' : ' muted') + (fb ? ' fallback' : '') }, desc || t('addAlbumDescription')),
+        h('div', { class: 'tp-tools' },
+          h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.editDescription() }, '✎'),
+          h('button', { class: 'icon', title: t('versions'), 'aria-label': t('versions'), onclick: () => this.descriptionVersions() }, '🕘')),
         h('p', { class: 'muted', text: `${n} ${t('photos')} · ${this.app.album.pages.length} ${t('pages')}` }),
         h('p', { class: 'muted small', text: t('privateNote') })));
+  }
+
+  async editDescription() {
+    let hist = await api('GET', `/api/history?field=album_description&lang=${lang}`);
+    const ta = h('textarea', { rows: 9, maxlength: 3000 });
+    const [cur, fb] = pick(this.app.album.description);
+    ta.value = fb ? '' : cur;
+    if (fb) ta.placeholder = cur;
+    const r = await modal(t('albumDescription'), h('div', { class: 'feedback' }, ta,
+      h('p', { class: 'small muted', text: t('albumDescriptionHint') })),
+      [{ label: t('cancel'), value: 'no' }, { label: t('save'), value: 'yes', primary: true }]);
+    if (r !== 'yes') return;
+    try {
+      await api('POST', '/api/text', { field: 'album_description', lang, body: ta.value, parent: hist.length ? hist[0].id : null });
+      await this.app.reloadAlbum(null, true, true);
+    } catch (e) {
+      toast(e instanceof ApiError && e.status === 409 ? t('conflictTitle') : t('error'), { error: true });
+    }
+  }
+
+  async descriptionVersions() {
+    const hist = await api('GET', `/api/history?field=album_description&lang=${lang}`);
+    if (!hist.length) { toast(t('addAlbumDescription')); return; }
+    const current = hist[0];
+    const preview = h('div', { class: 'vpreview' });
+    const show = (v) => preview.replaceChildren(
+      h('p', { class: 'diff' }, wordDiff(current.body, v.body).map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
+      v.id !== current.id ? h('button', { class: 'primary', type: 'button', onclick: async () => {
+        await api('POST', '/api/text', { field: 'album_description', lang, body: v.body, parent: current.id });
+        document.querySelector('dialog.modal')?.close();
+        await this.app.reloadAlbum(null, true, true);
+      } }, t('restore')) : null);
+    const list = h('div', { class: 'versions' }, hist.map(v => h('button', { type: 'button', class: 'version', onclick: () => show(v) },
+      h('b', { text: v.source === 'user' ? v.author_name : t('imported') }), ' · ', fmtTs(v.created_at, lang),
+      v.id === current.id ? h('small', { text: ` (${t('current')})` }) : null)));
+    show(current);
+    await modal(`${t('versions')} – ${t('albumDescription')}`, h('div', { class: 'vwrap' }, list, preview), [{ label: t('close'), value: 'close' }]);
   }
 
   pageEl(pi) {
@@ -121,7 +164,8 @@ export class AlbumView {
   }
 
   sheetOfPage(pi) { return Math.max(0, this.sheets.findIndex(sh => sh.includes(pi))); }
-  currentPage() { const sh = this.sheets[this.sheetIndex] || [0]; return Math.max(0, sh.find(x => x >= 0) ?? 0); }
+  // first photo page of the visible sheet; -1 while only the title page is visible
+  currentPage() { const sh = this.sheets[this.sheetIndex] || [-1]; const p = sh.find(x => x >= 0); return p ?? -1; }
 
   go(si, smooth = true) {
     si = Math.max(0, Math.min(this.sheets.length - 1, si));
@@ -140,7 +184,7 @@ export class AlbumView {
         this.sheetIndex = si;
         this.updateNav();
       }
-      this.app.replaceUrl(this.currentPage() > 0 ? `/p/${this.currentPage() + 1}` : '/');
+      this.app.replaceUrl(this.sheetIndex > 0 ? `/p/${Math.max(0, this.currentPage()) + 1}` : '/');
       this.app.onViewChange?.();
     }, 90);
   }
@@ -151,7 +195,7 @@ export class AlbumView {
     const label = this.strip.querySelector('.strip-label');
     const sh = this.sheets[this.sheetIndex] || [];
     const nums = sh.filter(x => x >= 0).map(x => x + 1);
-    label.textContent = `${t('page')} ${nums.join('–') || 1} / ${this.app.album.pages.length}`;
+    label.textContent = nums.length ? `${t('page')} ${nums.join('–')} / ${this.app.album.pages.length}` : t('cover');
     this.strip.querySelectorAll('.mini').forEach(m => m.classList.toggle('on', sh.includes(+m.dataset.page)));
     const on = this.strip.querySelector('.mini.on');
     if (on && this.strip.classList.contains('open')) on.scrollIntoView({ block: 'nearest', inline: 'center' });

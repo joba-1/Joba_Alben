@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from .db import Database
 
 LANGS = ("de", "en")
-MAX_TEXT = {"title": 200, "description": 5000, "page_title": 200}
+MAX_TEXT = {"title": 200, "description": 5000, "page_title": 200, "album_description": 3000}
 
 
 class OpError(Exception):
@@ -47,6 +47,16 @@ def page_titles(db: Database) -> dict[int, dict]:
     return out
 
 
+def album_description(db: Database) -> dict:
+    """{lang: body} of the current album description (versioned like every text)."""
+    out = {}
+    for r in db.q("SELECT tv.lang, tv.body FROM text_version tv JOIN (SELECT lang, max(id) mid FROM text_version"
+                  " WHERE field='album_description' GROUP BY lang) m ON tv.id=m.mid"):
+        if r["body"]:
+            out[r["lang"]] = r["body"]
+    return out
+
+
 def album_state(db: Database, names: dict[str, str]) -> dict:
     """Everything the client needs to render the album (small: a few KB per 100 photos)."""
     rev = db.album_rev()
@@ -69,7 +79,7 @@ def album_state(db: Database, names: dict[str, str]) -> dict:
                 "taken": ph["taken_at"], "taken_precision": ph["taken_precision"],
             })
         pages.append({"id": p["id"], "title": ptitles.get(p["id"], {}), "photos": photos})
-    return {"rev": rev, "pages": pages}
+    return {"rev": rev, "pages": pages, "description": album_description(db)}
 
 
 def photo_detail(db: Database, photo_id: int, names: dict[str, str]) -> dict | None:
@@ -103,6 +113,10 @@ def photo_detail(db: Database, photo_id: int, names: dict[str, str]) -> dict | N
 
 def text_history(db: Database, photo_id: int | None, page_id: int | None, field: str, lang: str,
                  names: dict[str, str]) -> list[dict]:
+    if field == "album_description":
+        rows = db.q("SELECT id, body, author, source, created_at, parent_id FROM text_version"
+                    " WHERE field=? AND lang=? ORDER BY id DESC", (field, lang))
+        return [{**dict(r), "author_name": names.get(r["author"], r["author"])} for r in rows]
     col, val = ("photo_id", photo_id) if photo_id is not None else ("page_id", page_id)
     rows = db.q(f"SELECT id, body, author, source, created_at, parent_id FROM text_version"
                 f" WHERE {col}=? AND field=? AND lang=? ORDER BY id DESC", (val, field, lang))
@@ -115,6 +129,10 @@ def save_text(db: Database, *, photo_id: int | None, page_id: int | None, field:
     """Append a version. Raises OpError('conflict') if parent_id is not the current version."""
     if lang not in LANGS or field not in MAX_TEXT:
         raise OpError("bad_field")
+    if field == "album_description":
+        if photo_id is not None or page_id is not None:
+            raise OpError("bad_target")
+        return _save_album_text(db, lang, body, author, parent_id, source)
     if (photo_id is None) == (page_id is None):
         raise OpError("bad_target")
     if field == "page_title" and page_id is None or field != "page_title" and photo_id is None:
@@ -137,6 +155,22 @@ def save_text(db: Database, *, photo_id: int | None, page_id: int | None, field:
             return {"id": cur_id, "unchanged": True}
         vid = c.execute(f"INSERT INTO text_version({col}, field, lang, body, author, source, parent_id)"
                         f" VALUES (?,?,?,?,?,?,?)", (val, field, lang, body, author, source, parent_id)).lastrowid
+    return {"id": vid, "unchanged": False}
+
+
+def _save_album_text(db: Database, lang: str, body: str, author: str, parent_id, source: str) -> dict:
+    body = (body or "").replace("\r\n", "\n").strip()
+    if len(body) > MAX_TEXT["album_description"]:
+        raise OpError("too_long")
+    with db.tx() as c:
+        cur = c.execute("SELECT id, body FROM text_version WHERE field='album_description' AND lang=?"
+                        " ORDER BY id DESC LIMIT 1", (lang,)).fetchone()
+        if (cur["id"] if cur else None) != parent_id:
+            raise OpError("conflict")
+        if cur and cur["body"] == body:
+            return {"id": cur["id"], "unchanged": True}
+        vid = c.execute("INSERT INTO text_version(field, lang, body, author, source, parent_id)"
+                        " VALUES ('album_description', ?, ?, ?, ?, ?)", (lang, body, author, source, parent_id)).lastrowid
     return {"id": vid, "unchanged": False}
 
 

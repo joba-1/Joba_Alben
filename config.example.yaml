@@ -48,6 +48,7 @@ photosync:                           # AI titles/descriptions, faces, places for
   cmd: /usr/local/lib/photo-sync/.venv/bin/python /usr/local/lib/photo-sync/photo_sync.py
   cwd: /usr/local/lib/photo-sync
   config: /etc/fotoalbum/summer-2024.photo-sync.yaml   # generate: fotoalbum --instance summer-2024 photosync-config
+  describe_instructions: ""            # optional album style for the AI texts, e.g. 'personal, first names only, no scan remarks'
 
 mail:
   backend: smtp                      # smtp | log (log: development, codes only in the log)

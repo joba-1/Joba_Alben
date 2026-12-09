@@ -175,7 +175,30 @@ CREATE TABLE access_request (
 INSERT INTO meta(key, value) VALUES ('album_rev', '0');
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1]
+# v2: album description as a versioned text (field 'album_description', no photo/page)
+SCHEMA_V2 = """
+CREATE TABLE text_version_v2 (
+  id         INTEGER PRIMARY KEY,
+  photo_id   INTEGER REFERENCES photo(id),
+  page_id    INTEGER,
+  field      TEXT NOT NULL CHECK (field IN ('title','description','page_title','album_description')),
+  lang       TEXT NOT NULL CHECK (lang IN ('de','en')),
+  body       TEXT NOT NULL,
+  author     TEXT NOT NULL,
+  source     TEXT NOT NULL CHECK (source IN ('user','ai','import')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  parent_id  INTEGER
+);
+INSERT INTO text_version_v2 SELECT id, photo_id, page_id, field, lang, body, author, source, created_at, parent_id
+  FROM text_version;
+DROP TABLE text_version;
+ALTER TABLE text_version_v2 RENAME TO text_version;
+CREATE INDEX tv_photo ON text_version(photo_id, field, lang, id);
+CREATE INDEX tv_page ON text_version(page_id, field, lang, id);
+CREATE INDEX tv_field ON text_version(field, lang, id);
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2]
 
 
 class Database:

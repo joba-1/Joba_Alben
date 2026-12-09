@@ -38,8 +38,8 @@ class App {
   }
 
   // ---------------------------------------------------------------- data
-  async reloadAlbum(expectRev = null, rerender = true) {
-    if (expectRev && this.album && this.album.rev >= expectRev) return;
+  async reloadAlbum(expectRev = null, rerender = true, force = false) {
+    if (!force && expectRev && this.album && this.album.rev >= expectRev) return;
     this.album = await api('GET', '/api/album');
     this.order = this.album.pages.flatMap(p => p.photos);
     if (rerender && this.view && this.view.refresh) this.view.refresh();
@@ -71,7 +71,7 @@ class App {
 
   backToAlbum(photoId) {
     const pi = this.album.pages.findIndex(p => p.photos.some(x => x.id === photoId));
-    this.navigate(pi > 0 ? `/p/${pi + 1}` : '/');
+    this.navigate(`/p/${Math.max(0, pi) + 1}`);
   }
 
   route() {
@@ -82,7 +82,7 @@ class App {
     else if (p === '/arrange') next = this.views.arrange;
     else if (p === '/me') next = 'me';
     else if ((m = p.match(/^\/p\/(\d+)$/))) { next = this.views.album; arg = +m[1] - 1; }
-    else { next = this.views.album; arg = 0; }
+    else { next = this.views.album; arg = -1; }  // '/' = title page
 
     // staying in the photo view: only switch photo / full mode
     if (next === this.views.photo && this.view === next) {
@@ -156,7 +156,7 @@ class App {
   context() {
     const ctx = { url: location.pathname, view: document.body.dataset.view };
     if (this.view === this.views.photo) ctx.photo = String(this.views.photo.id);
-    if (this.view === this.views.album) ctx.page = String(this.views.album.currentPage() + 1);
+    if (this.view === this.views.album) ctx.page = String(this.views.album.currentPage() + 1 || 'title');
     ctx.screen = `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
     return ctx;
   }
@@ -220,7 +220,7 @@ class App {
           if (m.field === 'title') this.patchTitle(m.photo, m.lang, m.body);
           if (this.view === this.views.photo && this.views.photo.id === m.photo && !document.querySelector('.editform')) this.views.photo.fillPanel();
           if (this.view === this.views.album && m.field === 'title') this.views.album.refresh();
-        } else if (m.page) await this.reloadAlbum();
+        } else await this.reloadAlbum(null, true, true);  // page title or album description
       } else this.live.onMessage(m);
     };
     ws.onclose = (ev) => {

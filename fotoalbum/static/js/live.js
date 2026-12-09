@@ -123,9 +123,9 @@ export class Live {
         const path = `/photo/${st.photo}${st.view === 'full' ? '/full' : ''}`;
         if (a.path() !== path) a.navigate(path);
       } else if (st.view === 'album') {
-        const page = st.page || 0;
+        const page = st.page ?? -1;  // -1: title page
         if (a.view === a.views.album) a.views.album.go(a.views.album.sheetOfPage(page));
-        else a.navigate(page > 0 ? `/p/${page + 1}` : '/');
+        else a.navigate(page >= 0 ? `/p/${page + 1}` : '/');
       }
     } finally {
       this._applyT = setTimeout(() => { this.applying = false; }, FOLLOW_SETTLE_MS);
@@ -216,7 +216,7 @@ export class Live {
 
   describe(st) {
     if (!st) return '';
-    if (st.view === 'album') return `${t('page')} ${(st.page || 0) + 1}`;
+    if (st.view === 'album') return (st.page ?? -1) < 0 ? t('cover') : `${t('page')} ${st.page + 1}`;
     const i = this.app.order.findIndex(p => p.id === st.photo);
     return `${t('photo')} ${i + 1}`;
   }

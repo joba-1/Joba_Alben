@@ -206,7 +206,7 @@ class Live:
         st = {"view": view}
         for k in ("page", "photo", "next"):
             v = msg.get(k)
-            if isinstance(v, int) and 0 <= v < 10**9:
+            if isinstance(v, int) and (-1 if k == "page" else 0) <= v < 10**9:  # page -1 = title page
                 st[k] = v
         s.state = st
         s.seq += 1

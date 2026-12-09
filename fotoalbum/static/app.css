@@ -103,7 +103,11 @@ main { flex: 1; min-height: 0; position: relative; outline: none; }
 .ph .cap { font-family: var(--serif); font-size: .9rem; line-height: 1.3; text-align: center; padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .ph .cap.fallback { font-style: italic; color: var(--muted); }
 .ph.processing .ph-img { outline: 2px dashed var(--accent); }
-.titlepage { display: grid; place-items: center; text-align: center; }
+.titlepage { display: grid; place-items: center; text-align: center; overflow-y: auto; }
+.tp-inner { max-width: 34rem; padding: 0 8px; }
+.tp-desc { font-family: var(--serif); font-size: 1.05rem; line-height: 1.55; white-space: pre-wrap; text-align: left; margin: .8em 0 .2em; }
+.tp-desc.fallback { font-style: italic; }
+.tp-tools { display: flex; justify-content: flex-end; }
 .titlepage h1 { font-family: var(--serif); font-weight: 600; font-size: 2rem; margin: .4em 0 .2em; }
 .empty, .empty-hint { color: var(--muted); text-align: center; padding: 2em 1em; font-style: italic; }
 .edge {

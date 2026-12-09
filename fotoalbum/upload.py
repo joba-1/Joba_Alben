@@ -11,13 +11,23 @@ import time
 from pathlib import Path
 
 from . import media, sidecar
-from .album import append_photos_to_pages
+from .album import album_description, append_photos_to_pages
 from .config import Config
 from .db import Database
 from .importer import library_target
 
 log = logging.getLogger("fotoalbum.upload")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def album_context(cfg: Config, db: Database, note: str = "", uploader: str = "") -> str:
+    """Background for PhotoSync's describe prompt: fixed facts from the config, the album
+    description the members maintain (English preferred - the prompt is English), the
+    uploader's note and name."""
+    desc = album_description(db)
+    parts = [cfg["instance"].get("context", "").strip(), desc.get("en") or desc.get("de") or "",
+             (note or "").strip(), f"Uploaded by {uploader}." if uploader else ""]
+    return " ".join(" ".join(p.split()) for p in parts if p)
 
 
 class UploadError(Exception):
@@ -171,8 +181,7 @@ class Uploads:
         target.chmod(0o640)
         stored_sha = media.sha256_file(target) if row["location_policy"] == "remove" else row["sha256"]
         uploader_name = (self.cfg.user(owner).name if self.cfg.user(owner) else owner)
-        ctx = " ".join(x for x in (self.cfg["instance"].get("context", "").strip(), row["note"].strip(),
-                                    f"Uploaded by {uploader_name}.") if x)
+        ctx = album_context(self.cfg, self.db, row["note"], uploader_name)
         target.with_name(target.name + ".txt").write_text(
             f"## File\n\n{target.relative_to(self.uploads_root)}\n\n## Context\n\n{ctx}\n", encoding="utf-8")
         pps = self.cfg["ui"]["photos_per_new_page"]

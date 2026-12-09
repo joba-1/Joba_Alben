@@ -84,8 +84,9 @@ def import_folder(cfg: Config, db: Database, folder: Path, uploader: str, per_pa
         target = library_target(lib, taken, f.name)
         shutil.copyfile(f, target)
         target.chmod(0o640)
+        sc_target = target.with_name(target.name + ".txt")
         if sc_path.exists():
-            shutil.copyfile(sc_path, target.with_name(target.name + ".txt"))
+            shutil.copyfile(sc_path, sc_target)
         with db.tx() as c:
             pid = c.execute(
                 "INSERT INTO photo(sha256, rel_path, orig_name, ext, width, height, bytes, taken_at, taken_precision,"
@@ -94,7 +95,8 @@ def import_folder(cfg: Config, db: Database, folder: Path, uploader: str, per_pa
                 (sha, str(target.relative_to(lib)), f.name, ext, w, h, f.stat().st_size, taken, prec,
                  json.dumps(exif), json.dumps(sc.location) if sc.location else None,
                  json.dumps(sc.people), json.dumps(sc.keywords), uploader, sc.model,
-                 sc_path.stat().st_mtime if sc_path.exists() else None),
+                 # mtime of the library copy: the worker re-reads a sidecar only when it is newer
+                 sc_target.stat().st_mtime if sc_target.exists() else None),
             ).lastrowid
             for field, d in (("title", sc.title), ("description", sc.description)):
                 for lang, body in d.items():

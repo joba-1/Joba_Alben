@@ -41,7 +41,7 @@ DEFAULTS: dict[str, Any] = {
         "verify_per_ip_hour": 30,
     },
     "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": ""},
-    "photosync": {"enabled": False, "cmd": "", "cwd": "", "config": ""},
+    "photosync": {"enabled": False, "cmd": "", "cwd": "", "config": "", "describe_instructions": ""},
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
     "ui": {"default_lang": "de", "photos_per_new_page": 4},
