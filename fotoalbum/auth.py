@@ -73,7 +73,11 @@ class Auth:
         """Send a code if the email is invited. Same observable result either way."""
         email = (email or "").strip().lower()
         user = self.cfg.user(email)
-        if not user or not self._code_allowed(email, ip):
+        if not user:
+            return
+        to = email                 # mail goes to the address as typed (same mailbox)
+        email = user.email         # codes and limits are kept per configured address
+        if not self._code_allowed(email, ip):
             return
         code = f"{secrets.randbelow(10**6):06d}"
         now = time.time()
@@ -97,7 +101,7 @@ class Auth:
             f"---\nYour login code for \"{title}\" is {code} (valid {a['code_ttl_min']} min). "
             f"Never pass it on. If you did not just try to log in, ignore this mail.\n"
         )
-        self.mailer.send(email, f"{code} – Anmeldecode {title}", body)
+        self.mailer.send(to, f"{code} – Anmeldecode {title}", body)
 
     def verify_code(self, email: str, code: str, ip: str, limiter: RateLimiter) -> User | None:
         email = (email or "").strip().lower()
@@ -105,6 +109,8 @@ class Auth:
         if not limiter.hit("verify_ip", ip, self.cfg["auth"]["verify_per_ip_hour"], 3600):
             return None
         user = self.cfg.user(email)
+        if user:
+            email = user.email
         now = time.time()
         with self.db.tx() as c:
             row = c.execute(

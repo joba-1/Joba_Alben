@@ -86,7 +86,7 @@ without logging in by itself, can be added later.
 | R11 | **Stored XSS** via descriptions, chat or page titles. | High if wrong | Plain text only, Jinja autoescape, `textContent` in JS, and a strict CSP: `default-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'`. |
 | R13 | **The public directory reveals album titles** and that an album exists. | Accepted | Titles and blurbs only; no photos, member names or counts. Private albums are not listed. |
 | R14 | **Spam through the request form.** | Low | Honeypot, signed timing token, rate limits. Mail goes only to the admin. |
-| R12 | **Email address forms.** Case and plus-addressing (`Anna@` vs `anna+x@`) could slip past the allowlist or create duplicate identities. | Low | Lower-case comparison. No other normalisation: an address must match an entry exactly. |
+| R12 | **Email address forms.** Case and plus-addressing (`Anna@` vs `anna+x@`) could slip past the allowlist or create duplicate identities. | Low | Lower-case comparison. `@gmail.com` and `@googlemail.com` count as the same mailbox (owner decision 2026-12-09), silently, in both directions. Sessions, ownership and rate limits always use the address as written in the config. Nothing else is normalised: plus tags and dots must match an entry exactly. |
 
 **Bottom line:** with trusted owners the design is sound. The real exposure is R1 to R3: the
 mailbox and the device are the keys. The cheap, effective controls are the new-device mail and

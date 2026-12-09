@@ -58,6 +58,19 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+# Domains that are one mailbox: Gmail delivers @googlemail.com and @gmail.com alike.
+DOMAIN_ALIASES = {"googlemail.com": "gmail.com"}
+
+
+def mailbox_key(email: str) -> str:
+    """Canonical lookup key for an address (lower case, domain aliases folded)."""
+    email = (email or "").strip().lower()
+    local, at, domain = email.rpartition("@")
+    if not at:
+        return email
+    return f"{local}@{DOMAIN_ALIASES.get(domain, domain)}"
+
+
 @dataclass
 class User:
     email: str
@@ -146,16 +159,22 @@ class Config:
         return f"fa_{safe}"
 
     def users(self) -> dict[str, User]:
-        """Allowlist keyed by lower-cased email. The admin is always included."""
+        """Allowlist keyed by the configured (lower-cased) email. The admin is always included."""
+        return {u.email: u for u in self._by_key().values()}
+
+    def _by_key(self) -> dict[str, User]:
         out: dict[str, User] = {}
         for u in self.raw.get("users") or []:
             em = str(u["email"]).strip().lower()
-            out[em] = User(email=em, name=str(u.get("name") or em.split("@")[0]))
+            out[mailbox_key(em)] = User(email=em, name=str(u.get("name") or em.split("@")[0]))
         adm = str(self.raw["admin"].get("email") or "").strip().lower()
         if adm:
-            name = out[adm].name if adm in out else self.raw["admin"].get("name") or "Admin"
-            out[adm] = User(email=adm, name=name, is_admin=True)
+            k = mailbox_key(adm)
+            name = out[k].name if k in out else self.raw["admin"].get("name") or "Admin"
+            out[k] = User(email=adm, name=name, is_admin=True)
         return out
 
     def user(self, email: str) -> User | None:
-        return self.users().get((email or "").strip().lower())
+        """Allowlist lookup; @gmail.com and @googlemail.com are the same mailbox.
+        Always returns the configured spelling, so sessions and ownership stay with one person."""
+        return self._by_key().get(mailbox_key(email))

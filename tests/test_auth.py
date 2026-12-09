@@ -82,3 +82,24 @@ def test_logout_device(ute, state):
     r = ute.post("/logout", follow_redirects=False)
     assert r.status_code == 303
     assert ute.get("/api/album").status_code == 401
+
+
+def test_gmail_and_googlemail_are_one_mailbox(client, state, cfg):
+    import re
+    cfg.raw["users"].append({"email": "anna@googlemail.com", "name": "Anna"})
+    client.post("/login/code", data={"email": "Anna@Gmail.com"}, headers={"Origin": ORIGIN})
+    m = state.mailer.outbox[-1]
+    assert m["To"] == "anna@gmail.com"            # sent where the person typed
+    code = re.search(r"lautet:\s+(\d{6})", m.get_content()).group(1)
+    r = client.post("/login/verify", data={"email": "anna@gmail.com", "code": code}, headers={"Origin": ORIGIN},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    assert client.get("/api/me").json()["email"] == "anna@googlemail.com"   # one identity
+    assert state.db.q1("SELECT email FROM session ORDER BY id DESC LIMIT 1")[0] == "anna@googlemail.com"
+
+
+def test_admin_alias(cfg):
+    cfg.raw["admin"]["email"] = "boss@googlemail.com"
+    u = cfg.user("boss@gmail.com")
+    assert u.is_admin and u.email == "boss@googlemail.com"
+    assert cfg.user("boss@other.com") is None
