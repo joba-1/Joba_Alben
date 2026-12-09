@@ -31,6 +31,7 @@ export class PhotoView {
 
   unmount() {
     this.shown = null;
+    this._opening = false;
     removeEventListener('keydown', this._onKey);
     removeEventListener('resize', this._onResize);
     if (this.pswp) { const p = this.pswp; this.pswp = null; p.close(); }
@@ -275,8 +276,28 @@ export class PhotoView {
   }
 
   // ---------------------------------------------------------------- full view
+  // Enter browser fullscreen FIRST and start PhotoSwipe with the final window size: started the
+  // other way round, the window grows while PhotoSwipe lays out and the next photo peeks in.
   openFull() {
-    if (this.pswp) return;
+    if (this.pswp || this._opening) return;
+    const start = () => {
+      if (!this._opening) return;   // cancelled (unmounted or navigated away meanwhile)
+      this._opening = false;
+      if (!this.app.path().endsWith('/full')) return;
+      this.startFull();
+    };
+    this._opening = true;
+    let fs = null;
+    try {
+      if (document.fullscreenEnabled && !document.fullscreenElement) fs = document.documentElement.requestFullscreen();
+    } catch { fs = null; }   // iOS: no fullscreen API
+    if (fs) {
+      fs.then(() => requestAnimationFrame(() => requestAnimationFrame(start))).catch(start);  // no user gesture (live follow) -> reject
+      setTimeout(start, 700);   // never wait longer than that
+    } else start();
+  }
+
+  startFull() {
     const order = this.app.order;
     const index = Math.max(0, order.findIndex(p => p.id === this.id));
     const dataSource = order.map(p => ({
@@ -300,12 +321,16 @@ export class PhotoView {
       if (was && location.pathname.endsWith('/full')) this.app.navigate(`/photo/${this.id}`, true);
     });
     this.pswp.init();
-    try { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* iOS */ }
+    this.app.onViewChange?.();   // live: the presenter is in the full view now
     // Esc in browser fullscreen is consumed by the browser: leaving fullscreen closes the full view
     const onFs = () => { if (!document.fullscreenElement && this.pswp) this.pswp.close(); };
+    // any later size change (phone address bar, rotation, fullscreen on/off): re-layout the slides
+    const onResize = () => requestAnimationFrame(() => { if (this.pswp) this.pswp.updateSize(true); });
     document.addEventListener('fullscreenchange', onFs);
+    addEventListener('resize', onResize);
     this.pswp.on('close', () => {
       document.removeEventListener('fullscreenchange', onFs);
+      removeEventListener('resize', onResize);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     });
   }

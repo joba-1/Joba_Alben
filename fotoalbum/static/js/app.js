@@ -91,6 +91,7 @@ class App {
         if (!next.pswp && next.stale()) next.render();
         next.openFull();
       } else {
+        next._opening = false;   // a pending full view start is cancelled
         if (next.pswp) { const ps = next.pswp; next.pswp = null; ps.close(); }
         next.id = arg;
         if (next.stale()) next.render();  // e.g. back from a full view that was swiped
