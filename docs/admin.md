@@ -63,6 +63,7 @@ What `install.sh` does on each run (idempotent):
 |---|---|
 | Add a member | Add `- { email: …, name: … }` under `users:`. It takes effect immediately, with no restart. Then `invite`. |
 | Invite | `joba-alben --instance X invite` mails everyone on `users:` who has not had an invitation: link, how the code login works, a short guide. Options: `--dry-run` (show, send nothing), `--preview <address>` (one sample to you, nothing recorded), `--to <email> …` (only these), `--resend` (again). |
+| Invitation text | `joba-alben --instance X invite --show-template > /etc/joba-alben/X.invite.txt`, then edit it: own wording, optional first line `Subject: …`, placeholders `{name}` `{email}` `{url}` `{title}` `{admin}` `{description_de}` `{description_en}` `{note}`. Unknown placeholders are rejected before anything is sent. A personal paragraph for one run: `invite --note "…"`. |
 | Access request | Arrives by mail with a ready-to-paste YAML line. Paste it, then `invite`; the request counts as answered. |
 | Uninvite | Remove the entry. That person's devices are logged out on their next request. |
 | Devices | `joba-alben --instance X devices [email]`, `joba-alben --instance X revoke <email or id>` |

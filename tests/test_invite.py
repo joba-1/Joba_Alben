@@ -53,3 +53,31 @@ def test_cli_preview_and_dry_run_record_nothing(cfg, state, tmp_path, capsys, mo
     main(["--config", str(path), "invite", "--preview", "admin@example.org"])
     assert "preview for Bea sent to admin@example.org" in capsys.readouterr().out
     assert state.db.q1("SELECT count(*) FROM invitation")[0] == 0
+
+
+def test_own_template_note_subject_and_placeholder_check(cfg, state, tmp_path):
+    from joba_alben.config import Config
+    from joba_alben.invite import load_template
+    import yaml
+    path = tmp_path / "garda.yaml"
+    raw = dict(cfg.raw); raw["instance"] = {**cfg.raw["instance"], "name": "garda"}
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    c = Config.load(path)
+    assert load_template(c)[1] == "built-in default"
+    (tmp_path / "garda.invite.txt").write_text(
+        "Subject: Komm ins Album, {name}!\n\nHallo {name},{note}\nhier ist {url} – Gruß, {admin}. {{nicht ersetzt}}\n",
+        encoding="utf-8")
+    u = targets(c, state.db, ["ute@example.org"], False)[0]
+    subject, body = invitation_text(c, state.db, u, note="Schön, dass du dabei bist!")
+    assert subject == "Komm ins Album, Ute!"
+    assert body.startswith("Hallo Ute,\nSchön, dass du dabei bist!\n")
+    assert album_url(c) in body and "Gruß, Admin." in body and "{nicht ersetzt}" in body
+    (tmp_path / "garda.invite.txt").write_text("Hallo {nmae}\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="nmae"):
+        invitation_text(c, state.db, u)
+
+
+def test_default_template_has_no_empty_note_line(cfg, state):
+    u = targets(cfg, state.db, ["ute@example.org"], False)[0]
+    subject, body = invitation_text(cfg, state.db, u)
+    assert subject.startswith("Einladung: ") and body.startswith("Hallo Ute,\n\n") and "{" not in body

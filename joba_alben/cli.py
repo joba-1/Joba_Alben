@@ -162,27 +162,33 @@ def cmd_redescribe(args) -> None:
 
 def cmd_invite(args) -> None:
     """Mail the invitation to members who have not had one (docs/admin.md: inviting)."""
-    from .invite import invitation_text, send_invitations, targets
+    from .invite import DEFAULT_TEMPLATE, invitation_text, load_template, send_invitations, targets, template_path
     from .mailer import Mailer
 
     cfg = _cfg(args)
+    if args.show_template:   # the text to copy into <config dir>/<album>.invite.txt and edit
+        text, where = load_template(cfg)
+        print(text if not args.default else DEFAULT_TEMPLATE, end="")
+        print(f"\n# ({'built-in default' if args.default else where}; your own: {template_path(cfg)})", file=sys.stderr)
+        return
     db = Database(cfg.db_path)
     mailer = Mailer(cfg)
     users = targets(cfg, db, args.to, args.resend or bool(args.preview))
     if not users:
         print("nobody to invite (everyone on users: has had an invitation; use --resend or --to)")
         return
+    note = args.note or ""
     if args.preview:  # a sample to yourself: nothing is recorded
-        subject, body = invitation_text(cfg, db, users[0])
+        subject, body = invitation_text(cfg, db, users[0], note)
         mailer.send(args.preview, "[Vorschau] " + subject, body, reply_to=cfg["admin"].get("email") or None)
-        print(f"preview for {users[0].name} sent to {args.preview}")
+        print(f"preview for {users[0].name} sent to {args.preview} (template: {load_template(cfg)[1]})")
         return
     if args.dry_run:
         for u in users:
             print(f"would invite {u.name} <{u.email}>")
-        print("\n" + "\n\n".join(invitation_text(cfg, db, users[0])))
+        print("\n" + "\n\n".join(invitation_text(cfg, db, users[0], note)))
         return
-    n = send_invitations(cfg, db, mailer, users, cfg["admin"].get("email") or "admin")
+    n = send_invitations(cfg, db, mailer, users, cfg["admin"].get("email") or "admin", note)
     print(f"invited {n}: " + ", ".join(u.name for u in users))
 
 
@@ -274,6 +280,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--resend", action="store_true", help="also members who were invited before")
     p.add_argument("--dry-run", action="store_true", help="show recipients and text, send nothing")
     p.add_argument("--preview", metavar="EMAIL", help="send one sample mail to this address, record nothing")
+    p.add_argument("--note", metavar="TEXT", help="personal paragraph at the top of this run's mails ({note})")
+    p.add_argument("--show-template", action="store_true",
+                   help="print the template in use; save it as <config dir>/<album>.invite.txt to customise")
+    p.add_argument("--default", action="store_true", help="with --show-template: the built-in default")
     p.set_defaults(fn=cmd_invite)
     p = sub.add_parser("directory")
     p.add_argument("--config-dir", default="/etc/joba-alben")

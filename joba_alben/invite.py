@@ -8,7 +8,9 @@ same mail. Each invitation is recorded, so a second run does not mail anybody tw
 
 from __future__ import annotations
 
+import re
 import time
+from pathlib import Path
 
 from .album import album_description
 from .config import Config, User, mailbox_key
@@ -20,21 +22,18 @@ def album_url(cfg: Config) -> str:
     return cfg["server"]["public_origin"].rstrip("/") + cfg.root_path + "/"
 
 
-def invitation_text(cfg: Config, db: Database, user: User) -> tuple[str, str]:
-    """(subject, body) of the invitation for one member, German first, English below."""
-    title = cfg["instance"]["title"]
-    admin = cfg["admin"].get("name") or "Admin"
-    url = album_url(cfg)
-    desc = album_description(db)
-    de_desc = f"\n{desc['de']}\n" if desc.get("de") else ""
-    en_desc = f"\n{desc['en']}\n" if desc.get("en") else ""
-    body = f"""Hallo {user.name},
+# Default invitation. Copy it with `joba-alben invite --show-template > <config dir>/<album>.invite.txt`
+# and edit freely. Optional first line "Subject: ...". Placeholders (per member): {name} {email}
+# {url} {title} {admin} {description_de} {description_en} {note}.
+DEFAULT_TEMPLATE = """Subject: Einladung: {title}
 
+Hallo {name},
+{note}
 {admin} lädt dich in das private Fotoalbum „{title}“ ein:
 
     {url}
-{de_desc}
-So meldest du dich an: Link öffnen, diese E-Mail-Adresse ({user.email}) eingeben und den
+{description_de}
+So meldest du dich an: Link öffnen, diese E-Mail-Adresse ({email}) eingeben und den
 6-stelligen Code eintippen, der dann per Mail kommt. Ein Passwort gibt es nicht. Auf deinen
 eigenen Geräten bleibst du angemeldet; auf fremden Geräten den Haken „angemeldet bleiben“
 bitte entfernen.
@@ -53,13 +52,57 @@ Viele Grüße
 {admin}
 
 ---
-Hello {user.name}, {admin} invites you to the private photo album "{title}": {url}
-{en_desc}Log in with this email address ({user.email}) and the 6-digit code that is then mailed to
+Hello {name}, {admin} invites you to the private photo album "{title}": {url}
+{description_en}Log in with this email address ({email}) and the 6-digit code that is then mailed to
 you - there is no password. You can browse, upload your own photos, arrange them, improve the
 texts, present them live with a chat, and send feedback. Please do not share the album without
 asking.
 """
-    return f"Einladung: {title}", body
+PLACEHOLDERS = ("name", "email", "url", "title", "admin", "description_de", "description_en", "note")
+
+
+def template_path(cfg: Config) -> Path | None:
+    """<config dir>/<album>.invite.txt next to the album's config (None without a config file)."""
+    return cfg.path.with_name(f"{cfg.instance}.invite.txt") if cfg.path else None
+
+
+def load_template(cfg: Config) -> tuple[str, str]:
+    """(template text, where it came from)."""
+    p = template_path(cfg)
+    if p and p.exists():
+        return p.read_text(encoding="utf-8"), str(p)
+    return DEFAULT_TEMPLATE, "built-in default"
+
+
+def check_template(text: str) -> None:
+    """Reject unknown placeholders early (typos would otherwise reach the members)."""
+    used = set(re.findall(r"(?<!\{)\{([a-z_]+)\}(?!\})", text))
+    unknown = used - set(PLACEHOLDERS)
+    if unknown:
+        raise SystemExit(f"unknown placeholder(s) in the invitation template: {', '.join('{'+u+'}' for u in sorted(unknown))}"
+                         f" - allowed: {', '.join('{'+p+'}' for p in PLACEHOLDERS)}")
+
+
+def invitation_text(cfg: Config, db: Database, user: User, note: str = "",
+                    template: str | None = None) -> tuple[str, str]:
+    """(subject, body) for one member, from the album's template or the default."""
+    text = template if template is not None else load_template(cfg)[0]
+    check_template(text)
+    desc = album_description(db)
+    values = {
+        "name": user.name, "email": user.email, "url": album_url(cfg),
+        "title": cfg["instance"]["title"], "admin": cfg["admin"].get("name") or "Admin",
+        "description_de": f"\n{desc['de']}\n" if desc.get("de") else "",
+        "description_en": f"{desc['en']}\n" if desc.get("en") else "",
+        "note": f"\n{note.strip()}\n" if note.strip() else "",
+    }
+    body = re.sub(r"(?<!\{)\{([a-z_]+)\}(?!\})", lambda m: values[m.group(1)], text)
+    body = body.replace("{{", "{").replace("}}", "}")
+    subject = f"Einladung: {values['title']}"
+    first, _, rest = body.partition("\n")
+    if first.lower().startswith("subject:"):
+        subject, body = first.split(":", 1)[1].strip(), rest.lstrip("\n")
+    return subject, body
 
 
 def targets(cfg: Config, db: Database, to: list[str] | None, resend: bool) -> list[User]:
@@ -77,11 +120,13 @@ def targets(cfg: Config, db: Database, to: list[str] | None, resend: bool) -> li
     return sorted(users, key=lambda u: u.name.lower())
 
 
-def send_invitations(cfg: Config, db: Database, mailer: Mailer, users: list[User], author: str) -> int:
+def send_invitations(cfg: Config, db: Database, mailer: Mailer, users: list[User], author: str,
+                     note: str = "") -> int:
     admin_mail = cfg["admin"].get("email") or None
+    template = load_template(cfg)[0]
     n = 0
     for u in users:
-        subject, body = invitation_text(cfg, db, u)
+        subject, body = invitation_text(cfg, db, u, note, template)
         mailer.send(u.email, subject, body, reply_to=admin_mail)
         now = time.time()
         with db.tx() as c:

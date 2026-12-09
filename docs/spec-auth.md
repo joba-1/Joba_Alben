@@ -66,6 +66,8 @@ without logging in by itself, can be added later.
 - **Content:** the album link, how the code login works (no password, untick "stay logged in" on
   shared devices), a short guide and the house rule (do not share without asking), in German
   with an English summary. `Reply-To` is the admin.
+- **Own wording:** the default text can be replaced per album by `<album>.invite.txt` next to the
+  config, and `--note` adds a personal paragraph for one run.
 - **Bookkeeping:** table `invitation` (email, first/last sent, count). A second run mails nobody
   twice; `--resend` and `--to` are explicit.
 - **Access requests:** an invitation to a former requester marks the request as granted (spec A6).
