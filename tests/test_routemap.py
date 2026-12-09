@@ -55,3 +55,10 @@ def test_tile_proxy_caches_and_validates(ute, cfg, tmp_path):
     assert cache.get(3, 2, 2) is None              # nothing cached, nothing upstream
     assert not routemap.TileCache.valid(3, 8, 0) and not routemap.TileCache.valid(20, 0, 0)
     assert ute.get("/tiles/3/8/0.png").status_code == 404
+
+
+def test_map_urls_serve_the_app(ute):
+    """Reload or a shared link on /map must load the app, not 404."""
+    for path in ("/map", "/map/3"):
+        r = ute.get(path)
+        assert r.status_code == 200 and 'id="boot"' in r.text

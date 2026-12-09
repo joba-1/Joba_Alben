@@ -322,7 +322,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         resp = templates.TemplateResponse(request, "app.html", page_ctx(request, boot=json.dumps(boot).replace("<", "\\u003c")))
         return finish(request, resp)
 
-    for path in ("/", "/p/{n}", "/photo/{pid}", "/photo/{pid}/full", "/me", "/arrange"):
+    for path in ("/", "/p/{n}", "/photo/{pid}", "/photo/{pid}/full", "/me", "/arrange", "/map", "/map/{pid}"):
         app.add_api_route(path, shell, methods=["GET"], response_class=HTMLResponse, include_in_schema=False)
 
     # ------------------------------------------------------------ JSON API

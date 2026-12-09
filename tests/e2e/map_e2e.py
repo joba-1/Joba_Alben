@@ -63,6 +63,9 @@ with sync_playwright() as p:
         page.locator(".meta .where a", has_text="Reiseroute").click()
         page.wait_for_selector(".leaflet-popup .mv-pop")
         print(f"{label}: photo view -> map with open popup '{page.inner_text('.leaflet-popup .mv-pop b')}'")
+        page.goto(BASE + "/map")              # direct URL / reload, not just in-app navigation
+        page.wait_for_selector(".mv-stop")
+        print(f"{label}: direct /map ok")
         ctx.close()
     b.close()
 if errors:
