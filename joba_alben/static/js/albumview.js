@@ -42,6 +42,23 @@ export class AlbumView {
     this.el = h('div', { class: 'albumview' }, this.book, this.navL, this.navR, this.strip);
     container.replaceChildren(this.el);
     this.book.addEventListener('scroll', () => this.onScroll(), { passive: true });
+    // Dragging a photo with the mouse here does nothing (arranging is its own mode): instead of a
+    // misleading browser drag, point to "Arrange" once per session.
+    this.book.addEventListener('dragstart', (e) => e.preventDefault());
+    this.book.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !e.target.closest('.ph')) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      const move = (m) => {
+        if (Math.hypot(m.clientX - x0, m.clientY - y0) < 12) return;
+        removeEventListener('pointermove', move);
+        this._dragHint = true;   // the following click must not open the photo
+        let shown = false;
+        try { shown = sessionStorage.getItem('fa_drag_hint') === '1'; sessionStorage.setItem('fa_drag_hint', '1'); } catch { /* private mode */ }
+        if (!shown) toast(t('dragHint'), { ms: 8000, action: { label: '✥ ' + t('arrange'), fn: () => this.app.navigate('/arrange') } });
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
+    });
     addEventListener('resize', this._onResize);
     addEventListener('keydown', this._onKey);
     requestAnimationFrame(() => {
@@ -126,8 +143,8 @@ export class AlbumView {
       const [title, fb] = pick(ph.title);
       const img = h('img', { alt: title || t('noTitle'), loading: 'lazy', decoding: 'async', draggable: 'false' });
       img.dataset.sha = ph.sha;
-      const fig = h('a', { class: 'ph', href: this.app.u(`/photo/${ph.id}`), dataset: { id: ph.id },
-        onclick: (e) => { e.preventDefault(); this.app.navigate(`/photo/${ph.id}`); } },
+      const fig = h('a', { class: 'ph', href: this.app.u(`/photo/${ph.id}`), dataset: { id: ph.id }, draggable: 'false',
+        onclick: (e) => { e.preventDefault(); if (this._dragHint) { this._dragHint = false; return; } this.app.navigate(`/photo/${ph.id}`); } },
         h('div', { class: 'ph-img', style: { background: ph.color } }, img),
         h('div', { class: 'cap' + (fb ? ' fallback' : ''), text: title || '' }));
       if (ph.status === 'processing') fig.classList.add('processing');
