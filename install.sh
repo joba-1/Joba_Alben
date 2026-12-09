@@ -37,7 +37,8 @@ for cmd in uv rsync exiftool sqlite3 setfacl; do command -v $cmd >/dev/null || {
 log "1) user $APP_USER"
 getent passwd $APP_USER >/dev/null ||
     useradd --system --home-dir $STATE --shell /sbin/nologin --groups video,render $APP_USER
-install -d -o $APP_USER -g $APP_USER -m 750 $STATE "$STATE/$INST"
+install -d -o $APP_USER -g $APP_USER -m 750 $STATE
+[ "$INST" = portal ] || install -d -o $APP_USER -g $APP_USER -m 750 "$STATE/$INST"   # the start page has no data dir
 install -d -m 755 $ETC
 
 log "2) code -> $PREFIX"
