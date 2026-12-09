@@ -15,6 +15,25 @@ from typing import Any
 
 import yaml
 
+# Style of the AI titles and descriptions for every album without its own
+# fotoarchiv.describe_instructions: written like a caption by one of the group (spec-upload §4).
+# Grew out of the cette-groupe album (tested on its seed photos 2026-12-09).
+ALBUM_STYLE = (
+    "This text is for a private photo album shared by the people in these photos, who know each other well. "
+    "Write it the way one of the group would caption their own album: personal and natural, but factual. "
+    "Refer to known people by first name only and never introduce or characterise them: "
+    "'Axel, a young man with curly blond hair, ...' is wrong, 'Axel laughs into the camera ...' is right. "
+    "Do not describe clothes, glasses, hair, age or looks of anybody - neither of known people nor of people "
+    "without a name nor of strangers. Mention people without a name only by what they do ('someone', "
+    "'two of us', 'a waiter'), and leave strangers in the background out. "
+    "Say what people are doing, how they relate to each other in the picture, and where they are. "
+    "Keep it to 2-3 sentences. Never comment on the photo itself (image quality, scan, colours, framing, the "
+    "photographer) and never mention the year, the season or the occasion of the album (the trip, the holiday, "
+    "the celebration) - the whole album is about it. Do not end with a summarising sentence such as "
+    "'The scene captures a relaxed moment ...'. The title follows the same rules: first names of known people "
+    "instead of 'a young man' or 'a group', and no year."
+)
+
 DEFAULTS: dict[str, Any] = {
     "instance": {"name": "dev", "title": "Fotoalbum", "context": "", "visibility": "private", "blurb": ""},
     "server": {

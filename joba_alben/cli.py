@@ -59,6 +59,11 @@ def cmd_import(args) -> None:
     per = args.per_page or cfg["ui"]["photos_per_new_page"]
     ids = import_folder(cfg, db, Path(args.folder), uploader.lower(), per_page=per, workers=args.workers)
     print(f"imported {len(ids)} photos")
+    # the imported sidecars carry the archive's neutral texts: rewrite them in the album style
+    if ids and cfg["fotoarchiv"].get("enabled") and not args.keep_texts:
+        from .redescribe import redescribe
+        print(f"re-describing {len(ids)} photos in the album style (this takes a while; --keep-texts skips it)")
+        print(f"re-described {redescribe(cfg, db, ids)} photos")
 
 
 def cmd_derive(args) -> None:
@@ -140,8 +145,10 @@ def cmd_fotoarchiv_config(args) -> None:
     out = {k: base[k] for k in ("ollama", "photon", "faces", "video_frames", "video_frame_interval",
                                 "video_frame_max_side", "describe") if k in base}
     out["source"] = lib  # no copy phase is ever run; source must merely exist
-    extra = (cfg["fotoarchiv"].get("describe_instructions") or "").strip()
-    if extra:  # album style wins over the library-wide one (it is written to cover it)
+    from .config import ALBUM_STYLE
+    # the album's own style, else the built-in one; it wins over the library-wide instructions
+    extra = (cfg["fotoarchiv"].get("describe_instructions") or "").strip() or ALBUM_STYLE
+    if extra.lower() != "none":   # "none": keep the library-wide style
         out["describe"] = {**(out.get("describe") or {}), "extra_instructions": " ".join(extra.split())}
     out["targets"] = {"image": lib, "video": lib, "audio": lib}
     target = Path(args.out or cfg["fotoarchiv"].get("config") or f"/etc/joba-alben/{cfg.instance}.fotoarchiv.yaml")
@@ -236,6 +243,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--per-page", type=int)
     p.add_argument("--uploader")
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--keep-texts", action="store_true", help="keep the sidecar texts, do not re-describe in the album style")
     p.set_defaults(fn=cmd_import)
     p = sub.add_parser("derive")
     p.add_argument("--force", action="store_true")

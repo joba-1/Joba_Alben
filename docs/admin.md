@@ -36,7 +36,8 @@ kept in the git checkout.
    - `admin` (email and name),
    - `users:` (the allowlist),
    - `mail.from`,
-   - optionally `context`, `fotoarchiv.enabled` and `fotoarchiv.describe_instructions`.
+   - optionally `context`, `fotoarchiv.enabled` and `fotoarchiv.describe_instructions` (empty: the built-in
+     album style - personal captions, first names only, nobody's looks described).
 3. **Install for real:** run `sudo ./install.sh <album> <port>` again. It sets up the service,
    data directory, backup timer and Apache include. The start page picks the album up by itself.
 4. **Apache:** if your web server puts a single-sign-on / auth proxy in front of sites, make sure
@@ -81,6 +82,7 @@ What `install.sh` does on each run (idempotent):
 | Restore a removed photo | Members remove photos with 🗑 in the photo view (their own; the admin any). Open ✥ Anordnen as admin: the trash below the pages has "↩ Wiederherstellen". |
 | Travel route map | On by default. `map.enabled: false` switches it off. Tiles are cached in `<data dir>/cache/tiles` (deletable at any time); `map.tile_url` selects another tile server, `map.attribution` its credit line. |
 | Regenerate images | After changing `images:` in the config: `joba-alben --instance X derive --force` |
+| Import from the photo archive | `joba-alben --instance X import <folder>` copies photos and sidecars, then (with `fotoarchiv.enabled`) rewrites all texts in the album style; names come from the shared faces DB when the archive sidecars have none. `--keep-texts` skips that. |
 | New AI texts for imported photos | `joba-alben --instance X redescribe [--photos 1,2] [--translate-only]` |
 
 Run the CLI as the service user:

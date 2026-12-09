@@ -114,6 +114,18 @@ joba-fotoarchiv --config /etc/joba-alben/<instance>.fotoarchiv.yaml \
   become `person_NNN` clusters in the shared DB. The owner can name them with
   `joba-fotoarchiv --label`, and the next `joba-alben reprocess` picks up the names.
 
+- **Album style.** Every album writes its texts like a caption by one of the group: first names
+  of known people, nobody's clothes or looks described (neither known people nor strangers),
+  no remarks on the photo itself or on the occasion of the album, 2-3 sentences. The built-in
+  text is `ALBUM_STYLE` in `config.py`; `fotoarchiv.describe_instructions` replaces it for one
+  album. It goes into the generated config as `describe.extra_instructions`, ahead of the
+  library-wide style, which is written for a neutral archive.
+- **Imported photos** (`joba-alben import`) arrive with the archive's neutral texts. With
+  `fotoarchiv.enabled` the import therefore runs `redescribe` right away: describe and translate
+  again with the album style and context. Archive sidecars without a `## People` section get
+  one from the shared faces DB (read-only, looked up by the archive path `YYYY/MM/<name>`), so
+  the texts can use first names; no face detection runs and the faces DB is not changed.
+
 ## 5. Location afterwards (per-photo override, uploader or admin only)
 
 - *keep → remove:* strip GPS from the library file, delete `## Locations` from the sidecar and
