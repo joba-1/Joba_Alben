@@ -27,7 +27,7 @@
                 </span>
               </a>
               {% if a.admin %}
-                <p class="admininfo small">⚙ {{ a.members }} {{ 'Mitglieder' if de else 'members' }}
+                <p class="admininfo small">⚙ {{ a.members }} {{ 'Mitglieder (mit dir)' if de else 'members (with you)' }}
                   {% if a.not_invited %} · <b>{{ a.not_invited }} {{ 'noch nicht eingeladen' if de else 'not invited yet' }}</b>{% endif %}
                   {% if a.open_requests %} · <b>{{ a.open_requests }} {{ 'offene Zugangsanfragen' if de else 'open access requests' }}</b>{% endif %}
                   <span class="muted"> · joba-alben --instance {{ a.name }} invite</span></p>

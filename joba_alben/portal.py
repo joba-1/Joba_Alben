@@ -115,7 +115,7 @@ def album_info(cfg: Config, user: User | None) -> AlbumInfo:
             if info.admin:
                 members = [u for u in cfg.users().values() if not u.is_admin]
                 invited = {r[0] for r in con.execute("SELECT email FROM invitation")}
-                info.members = len(members)
+                info.members = len(members) + 1   # with the admin who sees this line
                 info.not_invited = len([u for u in members if u.email not in invited])
                 info.open_requests = con.execute("SELECT count(*) FROM access_request WHERE granted_at IS NULL").fetchone()[0]
         finally:
