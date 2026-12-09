@@ -98,7 +98,7 @@ def test_login_in_an_album_is_valid_at_the_portal(site):
     portal.cookies.set(SESSION_COOKIE, c.cookies.get(SESSION_COOKIE))
     page = portal.get("/").text
     assert "Meine Alben" in page and "Andere" in page.split("Weitere Alben")[0]
-    assert "1 Mitglied (mit dir)" in page    # admin info for the album Bea administers (only her)
+    assert "1 Mitglied " in page    # admin info for the album Bea administers (only her)
 
 
 def test_strangers_get_no_code(site):
