@@ -1,7 +1,7 @@
 // Photo view (single photo, texts, metadata, versions) and full view via
 // PhotoSwipe (spec-ui §3, §4, §6).
 
-import { h, api, imgUrl, toast, modal, fmtBytes, fmtDate, fmtTs, wordDiff, ApiError, boot } from './util.js';
+import { h, fill, api, imgUrl, toast, modal, fmtBytes, fmtDate, fmtTs, wordDiff, ApiError, boot } from './util.js';
 import { t, pick, lang } from './i18n.js';
 import PhotoSwipe from '../vendor/photoswipe.esm.min.js';
 import { editMessage, deleteMessage } from './live.js';
@@ -178,7 +178,7 @@ export class PhotoView {
     const preview = h('div', { class: 'vpreview' });
     const show = (v) => {
       const diff = wordDiff(current.body, v.body);
-      preview.replaceChildren(h('p', { class: 'diff' }, diff.map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
+      fill(preview, h('p', { class: 'diff' }, diff.map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
         v.id !== current.id ? h('button', { class: 'primary', type: 'button', onclick: async () => {
           await api('POST', '/api/text', { photo: d.id, field, lang, body: v.body, parent: current.id });
           this.invalidate(d.id); this.fillPanel(); toast(t('restored'));
