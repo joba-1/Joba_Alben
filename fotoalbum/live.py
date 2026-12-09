@@ -65,10 +65,20 @@ class Live:
 
     def chat_row(self, r) -> dict:
         names = self.names()
+        name = names.get(r["author"], r["author"].split("@")[0])
+        if r["device"]:
+            name = f"{name} ({r['device']})"
         return {"t": "chat", "id": r["id"], "show": r["show_id"], "photo": r["photo_id"], "user": r["author"],
-                "name": names.get(r["author"], r["author"].split("@")[0]),
+                "name": name, "device": r["device"],
                 "text": None if r["deleted_at"] else r["body"], "ts": r["ts"],
                 "edited": bool(r["edited_at"]), "deleted": bool(r["deleted_at"])}
+
+    def device_index(self, c: Client, s: Show | None) -> int | None:
+        """1-based number of this connection among the same login's connections (in the show, else
+        all open ones), ordered by connection; None when the login is on one device only."""
+        pool = s.members if s else self.hub.clients
+        same = sorted(m.conn for m in pool if m.email == c.email)
+        return same.index(c.conn) + 1 if len(same) > 1 and c.conn in same else None
 
     def _is_presenter(self, s: Show, c: Client) -> bool:
         return s.presenter_conn == c.conn
@@ -239,8 +249,8 @@ class Live:
         if not s and photo is None:
             return  # outside a show a message must be a photo comment
         with self.db.tx() as cur:
-            mid = cur.execute("INSERT INTO chat_msg(show_id, author, photo_id, body) VALUES (?,?,?,?)",
-                              (s.id if s else None, c.email, photo, text)).lastrowid
+            mid = cur.execute("INSERT INTO chat_msg(show_id, author, photo_id, body, device) VALUES (?,?,?,?,?)",
+                              (s.id if s else None, c.email, photo, text, self.device_index(c, s))).lastrowid
         row = self.db.q1("SELECT * FROM chat_msg WHERE id=?", (mid,))
         await self.hub.broadcast(self.chat_row(row))
 

@@ -50,6 +50,7 @@ const S = {
     stAborted: 'abgebrochen', stDuplicate: 'schon im Album',
     removeLocation: 'Ort entfernen', removeLocationConfirm: 'GPS-Daten und Ortsangabe dieses Fotos endgültig entfernen? Das lässt sich nicht rückgängig machen.',
     locationRemoved: 'Ort wurde beim Hochladen entfernt.',
+    watchersN: 'Zuschauer', follows: 'folgt', newVersion: 'Neue Version des Albums verfügbar.', reload: 'Neu laden',
     cover: 'Titelseite', albumDescription: 'Albumbeschreibung', addAlbumDescription: 'Noch keine Albumbeschreibung – ✎ zum Schreiben.',
     albumDescriptionHint: 'Worum geht es in diesem Album? Wer, wann, wo. Die Beschreibung hilft auch der KI, neue Fotos passend zu beschreiben.',
     device: 'Gerät', present: 'Vorführen', chat: 'Chat', youPresent: 'Du führst vor', showEnded: 'Die Vorführung ist beendet.',
@@ -60,7 +61,7 @@ const S = {
     showsNow: 'zeigt gerade', backToShow: 'Zurück zur Vorführung', photo: 'Foto',
     chatPlaceholder: 'Nachricht … (Enter sendet)', delete: 'Löschen', deleteConfirm: 'Nachricht löschen? Sie wird für alle als gelöscht angezeigt.',
     addComment: 'Kommentar schreiben …',
-    titlePage: 'Fotoalbum', privateNote: 'Privates Album – bitte nicht weitergeben.',
+    titlePage: 'Fotoalbum', privateNote: 'Privates Album – bitte nicht ungefragt weitergeben.',
   },
   en: {
     album: 'Album', page: 'Page', pages: 'pages', photos: 'photos', of: 'of',
@@ -112,6 +113,7 @@ const S = {
     stAborted: 'aborted', stDuplicate: 'already in the album',
     removeLocation: 'Remove location', removeLocationConfirm: 'Remove the GPS data and place of this photo for good? This cannot be undone.',
     locationRemoved: 'The location was removed at upload.',
+    watchersN: 'watching', follows: 'following', newVersion: 'A new version of the album is available.', reload: 'Reload',
     cover: 'Title page', albumDescription: 'Album description', addAlbumDescription: 'No album description yet – ✎ to write one.',
     albumDescriptionHint: 'What is this album about? Who, when, where. The description also helps the AI to describe new photos.',
     device: 'device', present: 'Present', chat: 'Chat', youPresent: 'You are presenting', showEnded: 'The show has ended.',
@@ -122,7 +124,7 @@ const S = {
     showsNow: 'is showing', backToShow: 'Back to the show', photo: 'Photo',
     chatPlaceholder: 'Message … (Enter sends)', delete: 'Delete', deleteConfirm: 'Delete this message? Everyone will see it as deleted.',
     addComment: 'Write a comment …',
-    titlePage: 'Photo album', privateNote: 'Private album – please do not share.',
+    titlePage: 'Photo album', privateNote: 'Private album – please do not share without asking.',
   },
 };
 

@@ -324,10 +324,10 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     def comments_for(pid: int) -> list[dict]:
         names = st.names()
-        rows = st.db.q("SELECT id, show_id, author, body, ts, edited_at, deleted_at FROM chat_msg"
+        rows = st.db.q("SELECT id, show_id, author, body, ts, edited_at, deleted_at, device FROM chat_msg"
                        " WHERE photo_id=? ORDER BY id", (pid,))
         return [{"id": r["id"], "show": r["show_id"], "author": r["author"],
-                 "author_name": names.get(r["author"], r["author"].split("@")[0]),
+                 "author_name": names.get(r["author"], r["author"].split("@")[0]) + (f" ({r['device']})" if r["device"] else ""),
                  "body": None if r["deleted_at"] else r["body"], "ts": r["ts"],
                  "edited": bool(r["edited_at"]), "deleted": bool(r["deleted_at"])} for r in rows]
 
@@ -611,7 +611,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         st.hub.loop = asyncio.get_running_loop()
         client = Client(ws=ws, email=s.user.email, name=s.user.name, session_id=s.id)
         st.hub.add(client)
-        await ws.send_json({"t": "hello", "rev": st.db.album_rev(), "conn": client.conn})
+        await ws.send_json({"t": "hello", "rev": st.db.album_rev(), "conn": client.conn, "version": __version__})
         await st.live.on_connect(client)
 
         async def writer():

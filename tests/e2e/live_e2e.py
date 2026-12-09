@@ -93,10 +93,10 @@ with sync_playwright() as p:
     pres.screenshot(path=OUT / "live-presenter-photo.png")
 
     # watcher looks around (swipe button) and comes back
-    watch.locator(".stage-wrap .edge.next").dispatch_event("click")
+    watch.locator(".stage-wrap .edge.next").click()  # real input: only that counts as looking around
     watch.wait_for_selector(".livebar .lb-row.away")
     watch.screenshot(path=OUT / "live-watch-away.png")
-    pres.wait_for_selector(".livebar >> text=(0 folgen)")
+    pres.wait_for_selector(".livebar >> text=0 folgen")
     print("presenter sees watcher away")
     watch.click(".livebar .lb-row.away button.primary")
     wait_path(watch, rf"/photo/{pid2}$")

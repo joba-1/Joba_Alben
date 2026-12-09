@@ -144,6 +144,16 @@ class App {
     else if (r === 'folder') this.uploader.pick(true);
   }
 
+  // the server runs a newer version: reload, unless the user is in the middle of something
+  outdated(v) {
+    const busy = () => document.querySelector('.editform, dialog[open]') ||
+      (this.uploader && this.uploader.items.some(i => ['queued', 'hashing', 'uploading', 'waiting', 'finishing'].includes(i.state)));
+    if (!busy()) { location.reload(); return; }
+    if (this._outdatedShown) return;
+    this._outdatedShown = true;
+    toast(t('newVersion'), { ms: 60000, action: { label: t('reload'), fn: () => location.reload() } });
+  }
+
   updateLiveButton(show) { if (this.btnLive) this.btnLive.hidden = !show; }
 
   onComment(photoId) {
@@ -204,7 +214,8 @@ class App {
     ws.onmessage = async (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hello') {
-        alive = true; delay = 1000; this.live.render(); this.status.classList.remove('off'); this.status.title = '';
+        alive = true; delay = 1000; this.live.render();
+        if (m.version && m.version !== boot.version) { this.outdated(m.version); return; } this.status.classList.remove('off'); this.status.title = '';
         if (this.album && m.rev !== this.album.rev) await this.reloadAlbum(m.rev);
         this.live.connId = m.conn;
         if (this.live.show) this.live.rejoin();  // after a reconnect; the presenting device gets its role back

@@ -5,6 +5,7 @@ import { h, toast, modal, fmtTs, imgUrl } from './util.js';
 import { t, lang } from './i18n.js';
 
 const FOLLOW_SETTLE_MS = 900;
+const USER_INPUT_MS = 1500;  // a navigation within this time after real input counts as "looking around"
 
 export class Live {
   constructor(app) {
@@ -20,6 +21,11 @@ export class Live {
     this.chatOpen = false;
     this._sendTimer = null;
     this.bar = h('div', { class: 'livebar', hidden: true });
+    // only real input makes a watcher "look around"; programmatic scrolling (following the
+    // presenter, slow smooth scroll on phones) must never drop them out of the show
+    this.lastInput = 0;
+    const mark = (e) => { if (!e.target.closest || !e.target.closest('.livebar, .chatpanel, dialog')) this.lastInput = performance.now(); };
+    for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, mark, { capture: true, passive: true });
     this.panel = h('aside', { class: 'chatpanel', hidden: true, 'aria-label': t('chat') });
     addEventListener('resize', () => { if (this.chatOpen) this.placePanel(); });
   }
@@ -89,7 +95,7 @@ export class Live {
   onLocalNav() {
     if (!this.show) return;
     if (this.isPresenter()) { this.sendState(); return; }
-    if (this.following && !this.applying) this.setFollow(false);
+    if (this.following && !this.applying && performance.now() - this.lastInput < USER_INPUT_MS) this.setFollow(false);
     else this.render();
   }
 
@@ -189,7 +195,7 @@ export class Live {
     if (this.isPresenter()) {
       const fol = watchers.filter(m => m.following).length;
       bar.append(h('div', { class: 'lb-row' }, h('span', { class: 'dot live' }),
-        h('span', { class: 'grow', text: `${t('youPresent')} · ${watchers.length} 👁${watchers.length ? ` (${fol} ${t('following')})` : ''}` }),
+        h('span', { class: 'grow', text: `${t('youPresent')} · ${watchers.length} ${t('watchersN')}${watchers.length ? ` · ${fol} ${fol === 1 ? t('follows') : t('following')}` : ''}` }),
         watchers.length && fol < watchers.length ? btn('⟲ ' + t('recallAll'), () => this.send({ t: 'show.recall' })) : null,
         watchers.length ? btn(t('handover'), () => this.handover()) : null,
         chatBtn(), btn(t('endShow'), () => this.end())));
@@ -211,7 +217,7 @@ export class Live {
   label(m) {
     const same = (this.members?.members || []).filter(x => x.email === m.email);
     if (same.length < 2) return m.name;
-    return `${m.name} (${t('device')} ${same.findIndex(x => x.conn === m.conn) + 1})`;
+    return `${m.name} (${same.findIndex(x => x.conn === m.conn) + 1})`;  // same numbering as in the chat
   }
 
   describe(st) {

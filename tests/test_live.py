@@ -47,7 +47,7 @@ def test_show_follow_chat_and_comments(app, state):
         # chat in a show is tagged with the presenter's photo
         wb.send_json({"t": "chat", "text": "Schönes Foto!"})
         msg = recv_until(wu, "chat")
-        assert msg["photo"] == 3 and msg["name"] == "Bea"
+        assert msg["photo"] == 3 and msg["name"] == "Bea"   # single device: no number
         mid = msg["id"]
 
         # only the author edits/deletes
@@ -125,6 +125,17 @@ def test_same_person_presents_on_one_device_and_watches_on_another(app, state):
         wt.send_json({"t": "show.state", "view": "photo", "photo": 2})   # the TV cannot steer
         wp.send_json({"t": "show.state", "view": "photo", "photo": 5})
         assert recv_until(wt, "show.state")["photo"] == 5
+        # one login, two devices (maybe two guests): chat names get a device number
+        wt.send_json({"t": "chat", "text": "vom Fernseher"})
+        m = recv_until(wp, "chat")
+        assert m["name"] == "Ute (2)" and m["device"] == 2
+        wp.send_json({"t": "chat", "text": "vom Handy"})
+        m = recv_until(wt, "chat")
+        while m["text"] != "vom Handy":   # the TV first gets its own message back
+            m = recv_until(wt, "chat")
+        assert m["name"] == "Ute (1)"
+        com = phone.get("/api/photo/5").json()["comments"]
+        assert [c["author_name"] for c in com] == ["Ute (2)", "Ute (1)"]
 
 
 def test_presenting_device_gets_role_back_after_reconnect(app, state):

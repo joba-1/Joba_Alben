@@ -198,7 +198,12 @@ CREATE INDEX tv_page ON text_version(page_id, field, lang, id);
 CREATE INDEX tv_field ON text_version(field, lang, id);
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2]
+# v3: which of several devices of one login wrote a chat message (one login may be shared by guests)
+SCHEMA_V3 = """
+ALTER TABLE chat_msg ADD COLUMN device INTEGER;
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]
 
 
 class Database:
