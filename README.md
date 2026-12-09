@@ -39,7 +39,7 @@ Without such a tool:
 ## Quick start (development)
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
+uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'   # add ,e2e for the browser tests
 cp config.example.yaml dev.yaml       # set data.dir, admin.email, users, server.public_origin,
                                       # cookie_secure: false and mail.backend: log
 .venv/bin/fotoalbum --config dev.yaml import /path/to/photos
@@ -51,7 +51,8 @@ With `mail.backend: log`, login codes appear in the server log instead of being 
 
 ## Production
 
-Linux with systemd, Apache as TLS reverse proxy and a local SMTP relay:
+Linux with systemd, Apache as TLS reverse proxy and a local SMTP relay. The installer installs
+only the runtime dependencies (no test or development tools):
 
 ```bash
 sudo ./install.sh <instance> <port>
