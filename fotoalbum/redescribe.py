@@ -74,15 +74,21 @@ def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, ke
     if r.returncode != 0:
         raise SystemExit(f"photo-sync failed rc={r.returncode}: {(r.stderr or r.stdout)[-1500:]}")
     done = 0
+    missing_de: list[int] = []
     for row in rows:
         new = tmp / (row["rel_path"] + ".txt")
         text = new.read_text(encoding="utf-8")
         if "## Description" not in text:
             log.warning("no new description for photo %s", row["id"])
             continue
+        if "## Beschreibung" not in text:  # PhotoSync's translation sometimes fails; it is not retried here
+            missing_de.append(row["id"])
         shutil.copyfile(new, lib / (row["rel_path"] + ".txt"))
         done += 1
     Worker(cfg, db).reread_sidecars()
+    if missing_de:
+        ids = ",".join(map(str, missing_de))
+        log.warning("no German translation for photo(s) %s - repeat with: fotoalbum redescribe --photos %s", ids, ids)
     if not keep_tmp:
         shutil.rmtree(tmp, ignore_errors=True)
     return done
