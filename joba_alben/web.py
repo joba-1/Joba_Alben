@@ -330,6 +330,22 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         need(request)
         return finish(request, JSONResponse(album.album_state(st.db, st.names())))
 
+    @app.get("/api/trash")
+    def api_trash(request: Request):
+        """Removed photos (admin): restore them from here (spec C2/U7)."""
+        s = need(request)
+        if not s.user.is_admin:
+            raise HTTPException(403)
+        names = st.names()
+        texts = album.current_texts(st.db)
+        rows = st.db.q("SELECT id, sha256, width, height, uploader, deleted_by, deleted_at FROM photo"
+                       " WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
+        return [{"id": r["id"], "sha": r["sha256"], "w": r["width"], "h": r["height"],
+                 "title": texts.get(r["id"], {}).get("title", {}),
+                 "uploader": names.get(r["uploader"], r["uploader"].split("@")[0]),
+                 "deleted_by": names.get(r["deleted_by"] or "", (r["deleted_by"] or "?").split("@")[0]),
+                 "deleted_at": r["deleted_at"]} for r in rows]
+
     @app.get("/api/photo/{pid}")
     def api_photo(pid: int, request: Request):
         s = need(request)

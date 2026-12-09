@@ -165,3 +165,19 @@ def test_import_and_upload_work_without_fotoarchiv(cfg, tmp_path):
     ids = import_folder(cfg, db, src, "admin@example.org", per_page=4, workers=1)
     d = album.photo_detail(db, ids[0], {})
     assert d["status"] == "ready" and d["title"] == {} and d["people"] == []
+
+
+def test_trash_admin_only_and_restore(cfg, state, client):
+    from conftest import ORIGIN, login
+    from fastapi.testclient import TestClient
+    admin = TestClient(client.app, base_url=ORIGIN)
+    csrf = login(admin, state, "admin@example.org")
+    admin.headers.update({"Origin": ORIGIN, "X-CSRF-Token": csrf})
+    assert admin.post("/api/op", json={"op": "photo.delete", "photo": 3}).status_code == 200
+    trash = admin.get("/api/trash").json()
+    assert [t["id"] for t in trash] == [3] and trash[0]["deleted_by"] == "Admin"
+    ute = TestClient(client.app, base_url=ORIGIN)
+    login(ute, state, "ute@example.org")
+    assert ute.get("/api/trash").status_code == 403
+    assert admin.post("/api/op", json={"op": "photo.restore", "photo": 3}).status_code == 200
+    assert admin.get("/api/trash").json() == []

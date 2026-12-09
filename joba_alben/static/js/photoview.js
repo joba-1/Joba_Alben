@@ -91,9 +91,11 @@ export class PhotoView {
     const titleBlock = this.textBlock(d, 'title');
     const descBlock = this.textBlock(d, 'description');
     const tech = this.techBlock(d);
+    const mayRemove = d.uploader_email === this.app.me.email || this.app.me.admin;
     const dl = h('div', { class: 'downloads' },
       h('a', { class: 'button', href: this.app.u(`/dl/${d.id}`), download: '' }, '⬇ ', t('download'), h('small', { text: ` (${d.ext.toUpperCase()}, ${fmtBytes(d.bytes)})` })),
-      d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null);
+      d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null,
+      mayRemove ? h('button', { class: 'remove', type: 'button', onclick: () => this.remove(d) }, '🗑 ', t('removePhoto')) : null);
     const meta = h('div', { class: 'meta' },
       d.taken ? h('div', { class: 'when', text: fmtDate(d.taken, d.taken_precision, lang) }) : null,
       d.location ? h('div', { class: 'where' }, '📍 ', d.location.display || [d.location.name, d.location.city].filter(Boolean).join(', '),
@@ -196,6 +198,20 @@ export class PhotoView {
     }
     show(current);
     await modal(`${t('versions')} – ${t(field)}`, h('div', { class: 'vwrap' }, list, preview), [{ label: t('close'), value: 'close' }]);
+  }
+
+  async remove(d) {
+    const r = await modal(t('removePhoto'), h('p', { text: t('reallyRemove') }),
+      [{ label: t('cancel'), value: 'no' }, { label: t('removePhoto'), value: 'yes', primary: true }]);
+    if (r !== 'yes') return;
+    const { next, prev } = this.neighbours();
+    try {
+      await api('POST', '/api/op', { op: 'photo.delete', photo: d.id });
+      toast(t('removed'));
+      await this.app.reloadAlbum(null, false, true);
+      const target = next || prev;
+      this.app.navigate(target ? `/photo/${target.id}` : '/', true);
+    } catch { toast(t('error'), { error: true }); }
   }
 
   async removeLocation(d) {
