@@ -328,9 +328,17 @@ export class PhotoView {
     const onResize = () => requestAnimationFrame(() => { if (this.pswp) this.pswp.updateSize(true); });
     document.addEventListener('fullscreenchange', onFs);
     addEventListener('resize', onResize);
+    addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);   // iOS: address bar in/out, no window resize
+    // some browsers report "fullscreen entered" before the final window size: re-layout once the
+    // opening animation is over and once more a moment later
+    this.pswp.on('openingAnimationEnd', onResize);
+    setTimeout(onResize, 500);
     this.pswp.on('close', () => {
       document.removeEventListener('fullscreenchange', onFs);
       removeEventListener('resize', onResize);
+      removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     });
   }
