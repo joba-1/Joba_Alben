@@ -72,6 +72,7 @@ export function modal(title, content, buttons = []) {
       h('h2', { text: title, tabindex: '-1', autofocus: true }), content,  // focus the title: nothing looks preselected, no phone keyboard
       h('div', { class: 'actions' }, buttons.map(b => h('button', {
         value: b.value, class: b.primary ? 'primary' : '', type: b.submit === false ? 'button' : 'submit',
+        formnovalidate: !b.primary,  // cancel & co. must close even when a required field is empty
         onclick: b.onclick,
       }, b.label))));
     dlg.append(form);
