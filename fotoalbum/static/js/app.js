@@ -6,6 +6,7 @@ import { AlbumView } from './albumview.js';
 import { PhotoView } from './photoview.js';
 import { ArrangeView } from './arrangeview.js';
 import { Uploader } from './upload.js';
+import { Live } from './live.js';
 
 class App {
   constructor() {
@@ -17,6 +18,8 @@ class App {
     this.order = [];
     this.view = null;
     this.views = { album: new AlbumView(this), photo: new PhotoView(this), arrange: new ArrangeView(this) };
+    this.live = new Live(this);
+    this.onViewChange = () => this.live.onLocalNav();
   }
 
   async start() {
@@ -26,7 +29,8 @@ class App {
     this.root.classList.remove('loading');
     this.header = this.buildHeader();
     this.main = h('main', { id: 'main' });
-    this.root.replaceChildren(this.header, this.main);
+    this.root.replaceChildren(this.header, this.live.bar, this.main);
+    document.body.append(this.live.panel);
     this.uploader = new Uploader(this);
     addEventListener('popstate', () => this.route());
     this.route();
@@ -88,6 +92,7 @@ class App {
         if (next.id !== arg) { next.id = arg; next.render(); }
       }
       this.updateHeader();
+      this.live.onLocalNav();
       return;
     }
     if (this.view && this.view.unmount) this.view.unmount();
@@ -96,6 +101,7 @@ class App {
     else next.mount(this.main, arg, full);
     this.updateHeader();
     this.main.focus?.();
+    this.live.onLocalNav();
   }
 
   // ---------------------------------------------------------------- header
@@ -104,6 +110,7 @@ class App {
     this.btnBack = h('button', { class: 'hbtn back', title: t('album'), onclick: () => {
       if (this.view === this.views.photo) this.backToAlbum(this.views.photo.id); else this.navigate('/');
     } }, h('span', { text: '←' }), h('span', { class: 'lbl', text: t('album') }));
+    this.btnLive = h('button', { class: 'hbtn', title: t('present'), onclick: () => this.live.start() }, h('span', { text: '▶' }), h('span', { class: 'lbl', text: t('present') }));
     const up = h('button', { class: 'hbtn', title: t('upload'), onclick: () => this.uploadMenu() }, h('span', { text: '⬆' }), h('span', { class: 'lbl', text: t('upload') }));
     const fb = h('button', { class: 'hbtn', title: t('feedback'), onclick: () => this.feedback() }, h('span', { text: '💬' }), h('span', { class: 'lbl', text: t('feedback') }));
     const me = h('button', { class: 'hbtn', title: t('me'), onclick: () => this.navigate('/me') }, h('span', { text: '👤' }), h('span', { class: 'lbl', text: this.me.name }));
@@ -112,7 +119,7 @@ class App {
       this.btnBack,
       h('a', { class: 'brand', href: u('/'), onclick: (e) => { e.preventDefault(); this.navigate('/'); } },
         h('img', { src: u('/static/logo.svg'), alt: '', width: 28, height: 28 }), h('span', { class: 'lbl', text: boot.title })),
-      h('span', { class: 'grow' }), this.status, up, this.btnArrange, fb, me);
+      h('span', { class: 'grow' }), this.status, this.btnLive, up, this.btnArrange, fb, me);
   }
 
   updateHeader() {
@@ -131,6 +138,14 @@ class App {
     ].filter(Boolean));
     if (r === 'files') this.uploader.pick(false);
     else if (r === 'folder') this.uploader.pick(true);
+  }
+
+  updateLiveButton(show) { if (this.btnLive) this.btnLive.hidden = !show; }
+
+  onComment(photoId) {
+    this.views.photo.invalidate(photoId);
+    if (this.view === this.views.photo && this.views.photo.id === photoId && !document.querySelector('.editform, .comment-form textarea:focus'))
+      this.views.photo.fillPanel();
   }
 
   // ---------------------------------------------------------------- feedback (spec-ui §7)
@@ -187,6 +202,7 @@ class App {
       if (m.t === 'hello') {
         alive = true; delay = 1000; this.status.classList.remove('off'); this.status.title = '';
         if (this.album && m.rev !== this.album.rev) await this.reloadAlbum(m.rev);
+        if (this.live.show) this.live.join(this.live.show.id);  // re-join after reconnect
       } else if (m.t === 'ping') ws.send('{"t":"pong"}');
       else if (m.t === 'album.changed') {
         if (!this.album || m.rev > this.album.rev) {
@@ -200,7 +216,7 @@ class App {
           if (this.view === this.views.photo && this.views.photo.id === m.photo && !document.querySelector('.editform')) this.views.photo.fillPanel();
           if (this.view === this.views.album && m.field === 'title') this.views.album.refresh();
         } else if (m.page) await this.reloadAlbum();
-      }
+      } else this.live.onMessage(m);
     };
     ws.onclose = (ev) => {
       if (ev.code === 4401) { location.href = u('/login'); return; }

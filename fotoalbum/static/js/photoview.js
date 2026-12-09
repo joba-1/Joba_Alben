@@ -4,6 +4,7 @@
 import { h, api, imgUrl, toast, modal, fmtBytes, fmtDate, fmtTs, wordDiff, ApiError, boot } from './util.js';
 import { t, pick, lang } from './i18n.js';
 import PhotoSwipe from '../vendor/photoswipe.esm.min.js';
+import { editMessage, deleteMessage } from './live.js';
 
 const SWIPE_MIN = 60;
 
@@ -94,10 +95,18 @@ export class PhotoView {
       d.location && (d.uploader_email === this.app.me.email || this.app.me.admin)
         ? h('button', { class: 'link small', onclick: () => this.removeLocation(d) }, '✕ ', t('removeLocation')) : null,
       d.people.length ? h('div', { class: 'people' }, d.people.map(p => h('span', { class: 'chip', text: p }))) : null);
+    const live = this.app.live;
+    const cta = h('textarea', { rows: 2, maxlength: 1000, placeholder: t('addComment') });
+    const sendComment = () => { const v = cta.value.trim(); if (v) { live.send({ t: 'chat', photo: d.id, text: v }); cta.value = ''; } };
     const comments = h('section', { class: 'comments' }, h('h3', { text: t('comments') }),
       d.comments.length ? d.comments.map(c => h('div', { class: 'comment' + (c.deleted ? ' deleted' : '') },
-        h('b', { text: c.author_name }), ' ', h('small', { class: 'muted', text: fmtTs(c.ts, lang) + (c.edited ? ` · ${t('edited')}` : '') }),
-        h('p', { text: c.deleted ? t('deleted') : c.body }))) : h('p', { class: 'muted small', text: t('noComments') }));
+        h('b', { text: c.author_name }), ' ', h('small', { class: 'muted', text: fmtTs(c.ts, lang) + (c.show ? ' · ▶' : '') + (c.edited ? ` · ${t('edited')}` : '') }),
+        c.author === this.app.me.email && !c.deleted ? h('span', { class: 'msg-tools' },
+          h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => editMessage(live, { id: c.id, text: c.body }) }, '✎'),
+          h('button', { class: 'icon', title: t('delete'), 'aria-label': t('delete'), onclick: () => deleteMessage(live, c) }, '🗑')) : null,
+        h('p', { text: c.deleted ? t('deleted') : c.body }))) : h('p', { class: 'muted small', text: t('noComments') }),
+      live.show ? null : h('form', { class: 'comment-form', onsubmit: (e) => { e.preventDefault(); sendComment(); } }, cta,
+        h('button', { type: 'submit' }, t('send'))));
     this.panel.replaceChildren(...[titleBlock, meta, descBlock,
       d.status === 'processing' ? h('p', { class: 'muted', text: t('describing') }) : null,
       dl, tech, comments,
@@ -286,6 +295,12 @@ export class PhotoView {
     });
     this.pswp.init();
     try { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* iOS */ }
-    this.pswp.on('close', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+    // Esc in browser fullscreen is consumed by the browser: leaving fullscreen closes the full view
+    const onFs = () => { if (!document.fullscreenElement && this.pswp) this.pswp.close(); };
+    document.addEventListener('fullscreenchange', onFs);
+    this.pswp.on('close', () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    });
   }
 }

@@ -19,6 +19,7 @@ class Client:
     name: str
     session_id: int
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=200))
+    loop: asyncio.AbstractEventLoop = field(default_factory=asyncio.get_running_loop)
 
 
 class Hub:
@@ -33,6 +34,9 @@ class Hub:
         self.clients.discard(c)
 
     async def _send(self, c: Client, msg: str) -> None:
+        if asyncio.get_running_loop() is not c.loop:  # asyncio queues are not thread-safe
+            c.loop.call_soon_threadsafe(self._put, c, msg)
+            return
         try:
             c.queue.put_nowait(msg)
         except asyncio.QueueFull:  # a stuck client must not block the others
@@ -42,6 +46,12 @@ class Hub:
                 await c.ws.close(code=1013)
             except Exception:
                 pass
+
+    def _put(self, c: Client, msg: str) -> None:
+        try:
+            c.queue.put_nowait(msg)
+        except asyncio.QueueFull:
+            self.clients.discard(c)
 
     async def broadcast(self, payload: dict, exclude: Client | None = None) -> None:
         msg = json.dumps(payload)

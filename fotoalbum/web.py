@@ -23,6 +23,7 @@ from .auth import Auth, RateLimiter, Session
 from .config import Config
 from .db import Database
 from .hub import Client, Hub
+from .live import Live
 from .mailer import Mailer
 from .upload import UploadError, Uploads
 from .worker import Worker
@@ -54,6 +55,7 @@ class AppState:
         self.auth = Auth(cfg, self.db, self.mailer, _secret(self.db))
         self.limiter = RateLimiter()
         self.hub = Hub()
+        self.live = Live(self.db, self.hub, self.names)
         self.uploads = Uploads(cfg, self.db)
         self.worker = Worker(cfg, self.db, notify=self.hub.broadcast_threadsafe, mailer=self.mailer)
 
@@ -77,12 +79,16 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         st.hub.loop = asyncio.get_running_loop()
         if start_worker:
             st.worker.start()
+        reaper = asyncio.create_task(st.live.reaper())
+        with st.db.tx() as c:  # shows do not survive a restart (spec-live §3)
+            c.execute("UPDATE show SET ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE ended_at IS NULL")
         try:
             st.auth.cleanup()
             st.uploads.cleanup()
         except Exception:
             log.exception("cleanup")
         yield
+        reaper.cancel()
         st.worker.stop()
 
     app = FastAPI(title="fotoalbum", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
@@ -606,6 +612,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         client = Client(ws=ws, email=s.user.email, name=s.user.name, session_id=s.id)
         st.hub.add(client)
         await ws.send_json({"t": "hello", "rev": st.db.album_rev()})
+        await st.live.on_connect(client)
 
         async def writer():
             while True:
@@ -631,13 +638,16 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                     break
                 if msg.get("t") == "pong":
                     continue
-                # live-show messages are added in 0.3 (spec-live.md)
+                if not cfg.user(s.user.email):  # uninvited meanwhile
+                    break
+                await st.live.handle(client, msg, s.user.is_admin, st.limiter)
         except WebSocketDisconnect:
             pass
         except Exception:
             log.exception("websocket error")
         finally:
             st.hub.remove(client)
+            await st.live.on_disconnect(client)
             for t in tasks:
                 t.cancel()
 

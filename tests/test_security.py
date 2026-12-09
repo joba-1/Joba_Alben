@@ -58,6 +58,8 @@ def test_websocket_push(ute, state):
         r = ute.post("/api/op", json={"op": "page.add", "at_position": 0})
         assert r.status_code == 200
         msg = ws.receive_json()
+        while msg["t"] == "shows":
+            msg = ws.receive_json()
         assert msg["t"] == "album.changed" and msg["rev"] == r.json()["rev"]
 
 
