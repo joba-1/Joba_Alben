@@ -1,6 +1,6 @@
-"""Background jobs: derivatives and PhotoSync runs (docs/spec-upload.md §3-§4).
+"""Background jobs: derivatives and Joba_Fotoarchiv runs (docs/spec-upload.md §3-§4).
 
-One daemon thread polls the job table. PhotoSync jobs are coalesced: while one
+One daemon thread polls the job table. Joba_Fotoarchiv jobs are coalesced: while one
 is queued, new photos simply join it (the run scans the whole library tree).
 """
 
@@ -59,7 +59,7 @@ class Worker:
 
     def run_once(self) -> bool:
         now = time.time()
-        job = self.db.q1("SELECT * FROM job WHERE state='queued' AND not_before<=? ORDER BY kind='photosync', id LIMIT 1",
+        job = self.db.q1("SELECT * FROM job WHERE state='queued' AND not_before<=? ORDER BY kind='fotoarchiv', id LIMIT 1",
                          (now,))
         if not job:
             return False
@@ -69,8 +69,8 @@ class Worker:
         try:
             if job["kind"] == "derive":
                 self.do_derive(payload["photo"])
-            elif job["kind"] == "photosync":
-                self.do_photosync()
+            elif job["kind"] == "fotoarchiv":
+                self.do_fotoarchiv()
             else:
                 raise ValueError(f"unknown job kind {job['kind']}")
         except Exception as e:
@@ -100,13 +100,13 @@ class Worker:
             except Exception:
                 log.exception("alert mail")
 
-    def enqueue_photosync(self) -> None:
-        if not self.cfg["photosync"].get("enabled"):
+    def enqueue_fotoarchiv(self) -> None:
+        if not self.cfg["fotoarchiv"].get("enabled"):
             return
         now = time.time()
         with self.db.tx() as c:
-            if not c.execute("SELECT 1 FROM job WHERE kind='photosync' AND state='queued'").fetchone():
-                c.execute("INSERT INTO job(kind, created_at, updated_at, not_before) VALUES ('photosync', ?, ?, ?)",
+            if not c.execute("SELECT 1 FROM job WHERE kind='fotoarchiv' AND state='queued'").fetchone():
+                c.execute("INSERT INTO job(kind, created_at, updated_at, not_before) VALUES ('fotoarchiv', ?, ?, ?)",
                           (now, now, now + 20))  # small delay: let a batch of uploads finish first
         self.wake()
 
@@ -119,29 +119,29 @@ class Worker:
         src = self.cfg.data_dir / "library" / ph["rel_path"]
         dom = media.make_derivatives(src, self.cfg.data_dir / "derived" / ph["sha256"],
                                      {"thumb": im["thumb"], "display": im["display"], "large": im["large"]}, im["quality"])
-        ps = self.cfg["photosync"].get("enabled")
+        ps = self.cfg["fotoarchiv"].get("enabled")
         with self.db.tx() as c:
             c.execute("UPDATE photo SET dominant_rgb=?, status=? WHERE id=?", (dom, "processing" if ps else "ready", pid))
             rev = int(c.execute("SELECT value FROM meta WHERE key='album_rev'").fetchone()[0]) + 1
             c.execute("UPDATE meta SET value=? WHERE key='album_rev'", (str(rev),))
         self.notify({"t": "album.changed", "rev": rev, "op": {"op": "photo.ready", "photo": pid}})
-        self.enqueue_photosync()
+        self.enqueue_fotoarchiv()
 
-    def do_photosync(self) -> None:
-        ps = self.cfg["photosync"]
+    def do_fotoarchiv(self) -> None:
+        ps = self.cfg["fotoarchiv"]
         base = ps["cmd"] if isinstance(ps["cmd"], list) else shlex.split(ps["cmd"])
-        # two passes: PhotoSync describes before it detects faces within one call, and a
+        # two passes: Joba_Fotoarchiv describes before it detects faces within one call, and a
         # face change invalidates the description - so faces first, then describe with names
         for phase in (["--geocode", "--detect-faces"], ["--describe-missing", "--translate"]):
             cmd = ["nice", "-n", "10", *base, "--config", ps["config"], *phase]
             log.info("running %s", " ".join(cmd))
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=6 * 3600, cwd=ps.get("cwd") or None)
             if r.returncode != 0:
-                raise RuntimeError(f"photo-sync rc={r.returncode}: {(r.stderr or r.stdout)[-800:]}")
+                raise RuntimeError(f"joba-fotoarchiv rc={r.returncode}: {(r.stderr or r.stdout)[-800:]}")
         self.reread_sidecars()
 
     def reread_sidecars(self) -> int:
-        """Turn changed PhotoSync sidecars into AI text versions and metadata. Returns photos updated."""
+        """Turn changed Joba_Fotoarchiv sidecars into AI text versions and metadata. Returns photos updated."""
         lib = self.cfg.data_dir / "library"
         n = 0
         for ph in self.db.q("SELECT id, rel_path, sidecar_mtime, location_policy, status FROM photo WHERE deleted_at IS NULL"):
@@ -165,7 +165,7 @@ class Worker:
                           (json.dumps(sc.people), json.dumps(sc.keywords), loc, sc.model, mtime, done, ph["id"]))
             for field, lang, body in changed:
                 self.notify({"t": "text.changed", "photo": ph["id"], "field": field, "lang": lang, "body": body,
-                             "user": "PhotoSync"})
+                             "user": "Joba_Fotoarchiv"})
             n += 1
         if n:
             with self.db.tx() as c:

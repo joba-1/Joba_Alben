@@ -17,7 +17,7 @@
 - How many would exceed the limit.
 - The **location choice**: "Keep location (shown to the group)" or "Remove location". Neither is
   preselected, and the upload starts only after the uploader has chosen.
-- An optional note per upload, e.g. "Day 3, Camargue", which is passed to PhotoSync as
+- An optional note per upload, e.g. "Day 3, Camargue", which is passed to Joba_Fotoarchiv as
   context.
 
 **Queue panel**, docked at the bottom and minimisable, so the member can keep browsing:
@@ -68,51 +68,51 @@ e.g. a re-export, has a different hash and is accepted.
    Anything else gives `415`.
 2. **Remove location if chosen.** Run `exiftool -gps:all= -xmp:location*= -overwrite_original`
    on the part file. This is a lossless metadata edit and happens **before** the file is
-   stored or processed, so the coordinates never reach the library, PhotoSync or the
+   stored or processed, so the coordinates never reach the library, Joba_Fotoarchiv or the
    geocoding cache.
 3. **Store.** Move the file to `library/uploads/<YYYY>/<MM>/<safe-name>`. Uploads have their own
-   subtree because PhotoSync always works through its whole target tree, and seeded photos
+   subtree because Joba_Fotoarchiv always works through its whole target tree, and seeded photos
    (with curated texts) must never be reprocessed. The year and month come from
    EXIF, otherwise `undated/`. Safe names are ASCII-slugged and de-duplicated. The file mode is
    0640.
 4. **Write a stub sidecar** `<file>.txt` with `## File` and `## Context`. The context is the
-   instance context plus the upload note plus "Uploaded by Ute", so that PhotoSync describes
+   instance context plus the upload note plus "Uploaded by Ute", so that Joba_Fotoarchiv describes
    the photo with the right background.
 5. **Record and place.** Create the DB rows (photo with `uploader` and `location_policy`) and
    append the photo to the album: new pages at the end, `photos_per_new_page` per page.
    Push `album.changed` to everyone.
 6. **Generate derivatives** (thumb, display, large; AVIF + WebP). The photo becomes visible as
    soon as the thumb exists, with the placeholder "✨ Description is being created…".
-7. **Queue for PhotoSync.** One job per batch, coalesced: if a run is already queued, new
+7. **Queue for Joba_Fotoarchiv.** One job per batch, coalesced: if a run is already queued, new
    photos join it.
 
-## 4. PhotoSync run (worker)
+## 4. Joba_Fotoarchiv run (worker)
 
 ```
-photo-sync --config /etc/joba-alben/<instance>.photo-sync.yaml \
+joba-fotoarchiv --config /etc/joba-alben/<instance>.fotoarchiv.yaml \
            --geocode --detect-faces --describe-missing --translate
 ```
 
-- The PhotoSync config is **generated per instance**:
+- The Joba_Fotoarchiv config is **generated per instance**:
   - target `image:` = `data/library/uploads` (uploads only),
   - the shared `faces.db`, `photon` and `ollama` settings copied from
-    `/etc/photo-sync/config.yaml`,
+    `/etc/joba-fotoarchiv/config.yaml`,
   - **no** `source:` copy phase.
   - `--embed` is not used: the library originals stay as uploaded, and the `.txt` file is the
     source.
 - **Concurrency.** At most one run per instance (lock file). Runs are niced, and a run that
-  happens to overlap with the nightly `photo-sync.timer` simply waits for the Ollama gate.
+  happens to overlap with the nightly `joba-fotoarchiv.timer` simply waits for the Ollama gate.
 - **Progress.** After the run, the worker re-reads every changed `.txt` (by mtime) and turns the
-  parsed fields into **text versions authored "PhotoSync (AI)"**. A field the members have
+  parsed fields into **text versions authored "Joba_Fotoarchiv (AI)"**. A field the members have
   edited in the meantime is *not* overwritten: the AI text is then stored as an older version,
   so the human edit wins. Clients receive `text.changed`.
 - **Failures** (Ollama down, timeout): the photo keeps its stub, and the job is retried with
   backoff, at most 3 times. After that the admin is notified, and `joba-alben reprocess` runs it
   manually.
 - **Permissions.** The service user `joba-alben` needs read/write access to the shared faces DB
-  and geocode cache, by ACL, the same way PhotoSync's own service user gets it. Unknown faces
+  and geocode cache, by ACL, the same way Joba_Fotoarchiv's own service user gets it. Unknown faces
   become `person_NNN` clusters in the shared DB. The owner can name them with
-  `photo-sync --label`, and the next `joba-alben reprocess` picks up the names.
+  `joba-fotoarchiv --label`, and the next `joba-alben reprocess` picks up the names.
 
 ## 5. Location afterwards (per-photo override, uploader or admin only)
 

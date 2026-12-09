@@ -150,8 +150,8 @@ def test_sidecar_parser_year_only():
     assert sc.title == {"en": "X"}
 
 
-def test_import_and_upload_work_without_photosync(cfg, tmp_path):
-    """PhotoSync is optional: no sidecars, photosync disabled -> photos import, texts stay empty."""
+def test_import_and_upload_work_without_fotoarchiv(cfg, tmp_path):
+    """Joba_Fotoarchiv is optional: no sidecars, fotoarchiv disabled -> photos import, texts stay empty."""
     from PIL import Image
     from joba_alben.db import Database
     from joba_alben.importer import import_folder
@@ -161,7 +161,7 @@ def test_import_and_upload_work_without_photosync(cfg, tmp_path):
     exif[0x0132] = "2024:07:14 12:00:00"      # DateTime (fallback when no sidecar)
     Image.new("RGB", (64, 48), (1, 2, 3)).save(src / "a.jpg", exif=exif)
     db = Database(tmp_path / "plain.sqlite3")
-    assert cfg["photosync"]["enabled"] is False
+    assert cfg["fotoarchiv"]["enabled"] is False
     ids = import_folder(cfg, db, src, "admin@example.org", per_page=4, workers=1)
     d = album.photo_detail(db, ids[0], {})
     assert d["status"] == "ready" and d["title"] == {} and d["people"] == []

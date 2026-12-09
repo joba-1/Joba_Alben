@@ -21,7 +21,7 @@ SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def album_context(cfg: Config, db: Database, note: str = "", uploader: str = "") -> str:
-    """Background for PhotoSync's describe prompt: fixed facts from the config, the album
+    """Background for Joba_Fotoarchiv's describe prompt: fixed facts from the config, the album
     description the members maintain (English preferred - the prompt is English), the
     uploader's note and name."""
     desc = album_description(db)
@@ -42,7 +42,7 @@ class Uploads:
         self.db = db
         self.incoming = cfg.data_dir / "incoming"
         self.incoming.mkdir(parents=True, exist_ok=True)
-        # PhotoSync works on its whole target tree: uploads get their own subtree so a
+        # Joba_Fotoarchiv works on its whole target tree: uploads get their own subtree so a
         # run never touches seeded photos (their curated texts and faces stay as they are)
         self.uploads_root = cfg.data_dir / "library" / "uploads"
         self.uploads_root.mkdir(parents=True, exist_ok=True)

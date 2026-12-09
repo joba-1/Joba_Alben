@@ -19,7 +19,7 @@ The members:
 software: its own config, data directory, URL and email list (§3.2).
 
 Non-goals: public sharing, likes and followers, video (maybe later), general photo management
-(PhotoSync's job).
+(Joba_Fotoarchiv's job).
 
 ## 2. Requirements
 
@@ -34,7 +34,7 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | V5 | **Fast display.** Displayed images are size-optimised derivatives, because the owner's uplink is slow (see [spec-images.md](spec-images.md)). |
 | V6 | **Download.** Download delivers the stored **original**, plus a JPEG copy for HEIC files. |
 | V7 | **Deep links.** Every view has a URL. |
-| V8 | **Two languages.** Texts exist in German and English, as PhotoSync writes both. The UI language picks which one is shown, and the other language is the fallback. |
+| V8 | **Two languages.** Texts exist in German and English, as Joba_Fotoarchiv writes both. The UI language picks which one is shown, and the other language is the fallback. |
 
 ### 2.2 Contributing (upload)
 
@@ -43,7 +43,7 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | U1 | **Every member can upload.** Single photos, multiple selection, **drag and drop of files and whole folders** (from Dolphin or Windows Explorer into the browser), a "choose folder" button, and the gallery picker on phones. |
 | U2 | **Resumable.** Uploads are chunked, and members can **pause, continue, abort and retry**, per file and for everything. Interrupted uploads resume after a network failure or even a page reload: the files are dropped again, the server recognises them and continues from where it stopped. |
 | U3 | **No duplicates.** A file whose content (SHA-256) is already in the album is not uploaded again. |
-| U4 | **Processed by PhotoSync.** Uploaded photos go through PhotoSync: face recognition (known names), reverse geocoding, AI title and description (en+de), and the album **context** as background. Photos appear immediately; the texts arrive later. |
+| U4 | **Processed by Joba_Fotoarchiv.** Uploaded photos go through Joba_Fotoarchiv: face recognition (known names), reverse geocoding, AI title and description (en+de), and the album **context** as background. Photos appear immediately; the texts arrive later. |
 | U5 | **The uploader decides on location.** Per upload, with a per-photo override afterwards: *keep location* (shown as place and map link, and contained in the download) or *remove location* (GPS is stripped from the stored file before any processing, and nothing is shown). The decision is consistent everywhere (§6, Q5). |
 | U6 | **Limits.** At most `max_photos` per album (default **400**), at most `max_file_mb` per file (default 60), image types only, with the file content checked rather than trusting the extension. |
 | U7 | **Removing photos.** The uploader can remove their own photos and the admin can remove any. Removal is a soft delete into the admin trash, which can be restored there. |
@@ -94,12 +94,12 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
    ├─ live      WebSocket hub: shows, chat, push updates         spec-live.md
    ├─ upload    resumable chunked uploads, validation            spec-upload.md
    ├─ media     derivatives, auth'd delivery, downloads          spec-images.md
-   ├─ worker    background queue: derivatives, PhotoSync runs, sidecar re-read
+   ├─ worker    background queue: derivatives, Joba_Fotoarchiv runs, sidecar re-read
    ├─ store     SQLite (WAL)                                     spec-data.md
    └─ mail      SMTP → local relay (e.g. postfix on localhost:25)
         │
         ├── /var/lib/joba-alben/<instance>/  db, library/ (originals + .txt sidecars), derived/
-        └── PhotoSync CLI with an instance-specific config:
+        └── Joba_Fotoarchiv CLI with an instance-specific config:
               target = library/uploads/, shared faces DB (known names), geocoder, local LLM (Ollama)
 ```
 
@@ -112,8 +112,8 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 | **SortableJS** (vendored) | Touch-capable drag and drop, including between lists (pages). |
 | **PhotoSwipe 5** (vendored) | Pinch-zoom, momentum swipe and fullscreen quirks are solved. |
 | **SQLite (WAL)** | Small relational data with a single writer process. |
-| **Pillow + pillow-heif** | HEIC and AVIF support, as already used by PhotoSync. |
-| **PhotoSync as an optional subprocess** (off by default; the album works without it) with its own config (target = the instance's `library/uploads/`) | PhotoSync is an external photo pipeline (faces, geocoding, describe, translate) that writes `.txt` sidecars; Joba_Alben reuses it instead of copying it and parses the sidecars. A **shared faces DB** means people already named in the owner's photo library are recognised by name. |
+| **Pillow + pillow-heif** | HEIC and AVIF support, as already used by Joba_Fotoarchiv. |
+| **Joba_Fotoarchiv as an optional subprocess** (off by default; the album works without it) with its own config (target = the instance's `library/uploads/`) | Joba_Fotoarchiv is an external photo pipeline (faces, geocoding, describe, translate) that writes `.txt` sidecars; Joba_Alben reuses it instead of copying it and parses the sidecars. A **shared faces DB** means people already named in the owner's photo library are recognised by name. |
 | **Own chunked upload protocol** (tus-like: create, PATCH with offset, HEAD to resume) | It needs about 100 lines on each side. A tus server library would add a dependency and its own storage layout for little gain. |
 | **In-process WebSocket hub** instead of a message broker (MQTT) | All participants are browsers of one service; a broker would add a hop and a second auth domain. Upgrade path in spec-live §4. |
 | **Own email-code login**, not behind an SSO proxy | Guests are not household accounts, and email codes need no passwords. |
@@ -124,7 +124,7 @@ Non-goals: public sharing, likes and followers, video (maybe later), general pho
 - systemd template unit `joba-alben@<instance>.service`. The instance name selects:
   - config `/etc/joba-alben/<instance>.yaml`,
   - data `/var/lib/joba-alben/<instance>/`,
-  - PhotoSync config `/etc/joba-alben/<instance>.photo-sync.yaml` (generated by `install.sh`).
+  - Joba_Fotoarchiv config `/etc/joba-alben/<instance>.fotoarchiv.yaml` (generated by `install.sh`).
 - Code lives once in `/usr/local/lib/joba-alben` (uv venv) and runs as service user `joba-alben`.
 - **Ports:** each instance listens on its own port on `127.0.0.1` (default 8127).
 - **Public URL:** `https://<your-domain>/album/<instance>/`, one Apache include file per instance
@@ -150,7 +150,7 @@ users:     [ { email: "…", name: "Anna" }, … ]          # allowlist, re-read
 auth:      { code_ttl_min: 10, code_attempts: 5, session_idle_days: 30,
              session_absolute_days: 365, ephemeral_idle_hours: 12 }
 upload:    { max_photos: 400, max_file_mb: 60, chunk_mb: 1, default_location: "" }
-photosync: { enabled: true, cmd: "<python> <path>/photo_sync.py", config: /etc/joba-alben/summer-2024.photo-sync.yaml,
+fotoarchiv: { enabled: true, cmd: "<python> <path>/joba_fotoarchiv.py", config: /etc/joba-alben/summer-2024.fotoarchiv.yaml,
              describe_instructions: "" }
 mail:      { smtp_host: localhost, smtp_port: 25, from: "Fotoalbum <owner address>" }
 images:    { thumb: 480, display: 1600, large: 2560, quality: 55 }
@@ -166,7 +166,7 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | Storage | SQLite (WAL); backups via `deploy/backup.sh`. |
 | Messaging | In-process WebSocket hub instead of a broker (see 3.1). |
 | UI | Web app with its own SVG logo. |
-| AI | Local models only (Ollama), via PhotoSync. |
+| AI | Local models only (Ollama), via Joba_Fotoarchiv. |
 | Security | OWASP Top 10 mapping in spec-auth.md, with tests for the traps. |
 | Versioning | Semantic versioning; tags `vX.Y.Z`. |
 | Tests | pytest for unit and integration, Playwright for E2E, see test.md. |
@@ -176,7 +176,7 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 
 | # | Decision |
 |---|---|
-| Q1 | Members upload (U1–U7). The admin CLI import stays for seeding, e.g. a folder of photos that already have PhotoSync sidecars. |
+| Q1 | Members upload (U1–U7). The admin CLI import stays for seeding, e.g. a folder of photos that already have Joba_Fotoarchiv sidecars. |
 | Q2 | German UI, English for browsers set to English. |
 | Q3 | One album per instance; other groups get their own instance. |
 | Q4 | URL `/album/<instance>/` on the site's normal HTTPS port. The same-origin trade-off is in spec-auth R5. |
@@ -188,7 +188,7 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | Version | Content |
 |---|---|
 | 0.1 ✔ | Seed import, album/photo/full views, auth, downloads, text versions, arrangement with undo, feedback, access requests. |
-| 0.2 ✔ | Uploads (resumable) with the PhotoSync pipeline and location choice. |
+| 0.2 ✔ | Uploads (resumable) with the Joba_Fotoarchiv pipeline and location choice. |
 | 0.3 ✔ | Live shows, chat, photo comments. Deployment files (`install.sh`, units, Apache location). |
 | 0.3.x–0.4.x ✔ | First deployment and fixes from the owner's review: full view, dialogs, gmail aliases, presenter as device, album description, describe style, German translation. |
 | 1.0.0 ✔ | First release (2026-12-09): version, author and repository link in the footer of the public `/album/` page. |

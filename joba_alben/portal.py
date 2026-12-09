@@ -48,7 +48,7 @@ class AlbumRegistry:
 
     def _scan(self) -> list[Path]:
         return sorted(p for p in self.dir.glob("*.yaml")
-                      if p.name not in SKIP and not p.name.endswith(".photo-sync.yaml"))
+                      if p.name not in SKIP and not p.name.endswith(".fotoarchiv.yaml"))
 
     def albums(self) -> list[Config]:
         files = self._scan()

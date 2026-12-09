@@ -30,7 +30,7 @@ def site(tmp_path):
     album_yaml(tmp_path, "garda", "Gardasee", "public", [("ute@gmail.com", "Ute"), ("bea@example.org", "Bea")])
     album_yaml(tmp_path, "secret", "Geheim", "private", [("ute@googlemail.com", "Ute")])
     album_yaml(tmp_path, "other", "Andere", "public", [("bea@example.org", "Bea")], admin="bea@example.org")
-    (tmp_path / "etc" / "garda.photo-sync.yaml").write_text("x: 1\n")      # must be ignored
+    (tmp_path / "etc" / "garda.fotoarchiv.yaml").write_text("x: 1\n")      # must be ignored
     pcfg = Config.load(None, {"_kind": "portal", "portal": {"title": "Fotoalben", "albums_dir": str(tmp_path / "etc")},
                               "server": {"root_path": "/album", "public_origin": ORIGIN, "cookie_secure": False},
                               "data": {"dir": str(tmp_path / "data")}, "mail": {"backend": "log"},

@@ -41,7 +41,7 @@ DEFAULTS: dict[str, Any] = {
         "verify_per_ip_hour": 30,
     },
     "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": ""},
-    "photosync": {"enabled": False, "cmd": "", "cwd": "", "config": "", "describe_instructions": ""},
+    "fotoarchiv": {"enabled": False, "cmd": "", "cwd": "", "config": "", "describe_instructions": ""},
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
     "images": {"thumb": 480, "display": 1600, "large": 2560, "quality": 55},
     "ui": {"default_lang": "de", "photos_per_new_page": 4},
@@ -127,6 +127,8 @@ class Config:
             return True
 
     def validate(self) -> None:
+        if "photosync" in self.raw:  # renamed in 1.3.0; silently ignoring it would switch the AI off
+            raise ValueError("config key 'photosync:' was renamed to 'fotoarchiv:' (Joba_Alben 1.3.0)")
         for u in self.raw.get("users") or []:
             if not isinstance(u, dict) or "@" not in str(u.get("email", "")):
                 raise ValueError(f"invalid user entry: {u!r}")

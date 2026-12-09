@@ -21,16 +21,16 @@ and made for phones as well as wide screens.
 
 One instance serves one album. More albums run as more instances of the same code.
 
-## Optional: AI descriptions with PhotoSync
+## Optional: AI descriptions with Joba_Fotoarchiv
 
 Joba_Alben works on its own. Titles and descriptions are then written by the members.
 
 It can additionally run an external photo pipeline that writes Markdown-like `.txt` sidecars next
 to each photo, with title and description (en/de), people, place and context. The author's own
-tool for this, PhotoSync, is not public. Any tool that writes the same sidecar sections works
+tool for this is [Joba_Fotoarchiv](https://github.com/joba-1/Joba_Fotoarchiv). Any tool that writes the same sidecar sections works
 too; the format is described in [docs/spec-data.md](docs/spec-data.md) §4 and the call in
-[docs/spec-upload.md](docs/spec-upload.md) §4. Enable it with `photosync.enabled: true` and
-`photosync.cmd`.
+[docs/spec-upload.md](docs/spec-upload.md) §4. Enable it with `fotoarchiv.enabled: true` and
+`fotoarchiv.cmd`.
 
 Without such a tool:
 - uploads become visible right away, without AI texts,

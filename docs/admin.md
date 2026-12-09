@@ -6,13 +6,13 @@ One **instance** = one album = one group. The examples use an instance called `s
 |---|---|
 | Code and venv (shared by all instances) | `/usr/local/lib/joba-alben` |
 | Instance config | `/etc/joba-alben/<instance>.yaml` (mode 640, group `joba-alben`) |
-| Generated PhotoSync config | `/etc/joba-alben/<instance>.photo-sync.yaml` |
+| Generated Joba_Fotoarchiv config | `/etc/joba-alben/<instance>.fotoarchiv.yaml` |
 | Data | `/var/lib/joba-alben/<instance>/`: `joba-alben.sqlite3`, `library/` (originals + `.txt` sidecars), `derived/` (regenerable), `incoming/` (partial uploads) |
 | Service | `joba-alben@<instance>.service`, user `joba-alben`, listening on `127.0.0.1:<port>` |
 | Public URL | `https://<your-domain>/album/<instance>/` |
 | Apache | `joba-alben-<album>.conf` per album and `joba-alben-portal.conf` in `APACHE_CONF_DIR` (or `/etc/joba-alben/apache/` to include yourself) |
 | Start page | `joba-alben-portal.service`, config `/etc/joba-alben/portal.yaml`, serves `/album/` and `/album/_/…`; shared logins in `/var/lib/joba-alben/shared.sqlite3` |
-| Site settings | `/etc/joba-alben/install.env` (optional): `APACHE_CONF_DIR`, `BACKUP_DIR`, `PHOTOSYNC_CONFIG`, `PHOTOSYNC_STATE` |
+| Site settings | `/etc/joba-alben/install.env` (optional): `APACHE_CONF_DIR`, `BACKUP_DIR`, `FOTOARCHIV_CONFIG`, `FOTOARCHIV_STATE` |
 | Logs | `journalctl -u joba-alben@<instance>` |
 
 ## The start page (once per server)
@@ -36,7 +36,7 @@ kept in the git checkout.
    - `admin` (email and name),
    - `users:` (the allowlist),
    - `mail.from`,
-   - optionally `context`, `photosync.enabled` and `photosync.describe_instructions`.
+   - optionally `context`, `fotoarchiv.enabled` and `fotoarchiv.describe_instructions`.
 3. **Install for real:** run `sudo ./install.sh <album> <port>` again. It sets up the service,
    data directory, backup timer and Apache include. The start page picks the album up by itself.
 4. **Apache:** if your web server puts a single-sign-on / auth proxy in front of sites, make sure
@@ -52,13 +52,13 @@ kept in the git checkout.
 
 What `install.sh` does on each run (idempotent):
 
-1. creates the user `joba-alben` (groups `video`, `render`, needed for PhotoSync's GPU face detection),
+1. creates the user `joba-alben` (groups `video`, `render`, needed for Joba_Fotoarchiv's GPU face detection),
 2. installs the code and the uv venv (runtime dependencies only),
 3. sets the SELinux `bin_t` labels,
 4. creates the config from the example if it is missing (and stops),
-5. generates the PhotoSync config,
-6. copies the insightface models from PhotoSync's service home (`PHOTOSYNC_STATE`),
-7. grants ACLs on PhotoSync's faces DB and geocode directory and writes them into a `ReadWritePaths` drop-in,
+5. generates the Joba_Fotoarchiv config,
+6. copies the insightface models from Joba_Fotoarchiv's service home (`FOTOARCHIV_STATE`),
+7. grants ACLs on Joba_Fotoarchiv's faces DB and geocode directory and writes them into a `ReadWritePaths` drop-in,
 8. installs the systemd units,
 9. writes the Apache include file.
 
@@ -76,7 +76,7 @@ What `install.sh` does on each run (idempotent):
 | Devices | `joba-alben --instance X devices [email]`, `joba-alben --instance X revoke <email or id>` |
 | Feedback | Arrives by mail. `joba-alben --instance X feedback` lists feedback and access requests. |
 | Arrangement history | `joba-alben --instance X rollback --list`, then `rollback --to-rev N` |
-| Name new faces | `photo-sync --label` (the shared faces DB), then `joba-alben --instance X reprocess` |
+| Name new faces | `joba-fotoarchiv --label` (the shared faces DB), then `joba-alben --instance X reprocess` |
 | Retry failed AI processing | `joba-alben --instance X reprocess` |
 | Regenerate images | After changing `images:` in the config: `joba-alben --instance X derive --force` |
 | New AI texts for imported photos | `joba-alben --instance X redescribe [--photos 1,2] [--translate-only]` |
@@ -114,5 +114,5 @@ startup. Running shows end with the restart, and clients reconnect by themselves
 | No code mail | The local mail relay (`journalctl -u postfix`). Rate limits: at most 3 codes per address per 15 min, 100 per day in total. |
 | "Connection lost" dot in the header | WebSocket proxying: `upgrade=websocket` in the location file (Apache ≥ 2.4.47). |
 | Uploads stop at about 4 MB | `LimitRequestBody` in the location file must be ≥ the chunk size (1 MB default). |
-| Photos stay at "description being created" | `journalctl -u joba-alben@X \| grep photo-sync`. Check that the LLM (Ollama) and the geocoder are up, then run `joba-alben … reprocess`. |
+| Photos stay at "description being created" | `journalctl -u joba-alben@X \| grep joba-fotoarchiv`. Check that the LLM (Ollama) and the geocoder are up, then run `joba-alben … reprocess`. |
 | Album shows old layout | Clients reload on reconnect; a hard reload fixes a stale browser cache. |

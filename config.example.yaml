@@ -7,7 +7,7 @@ instance:
   title: "Summer 2024 – Lake Garda"
   blurb: "Two weeks at Lake Garda with the whole family"   # shown in the public /album/ directory
   visibility: public                 # public: listed in /album/ + "request access" form; private: neither
-  context: >-                        # background for PhotoSync descriptions of uploads
+  context: >-                        # background for Joba_Fotoarchiv descriptions of uploads
     Family holiday at Lake Garda in July 2024: camping near Malcesine, boat trips,
     a day in Verona. Fixed facts the AI may rely on when describing uploads.
 
@@ -42,13 +42,13 @@ upload:
   chunk_mb: 1                        # small chunks: a pause or a dropped line loses at most this much
   default_location: ""                 # "" = uploader must choose keep/remove (no preselection); or keep | remove
 
-photosync:                           # AI titles/descriptions, faces, places for uploads (spec-upload §4)
+fotoarchiv:                           # AI titles/descriptions, faces, places for uploads (spec-upload §4)
   enabled: true
-  # PhotoSync: external photo pipeline (faces, places, AI texts) that writes .txt sidecars.
+  # Joba_Fotoarchiv: external photo pipeline (faces, places, AI texts) that writes .txt sidecars.
   # Call its python directly, not a wrapper that would force its own config or user.
-  cmd: /usr/local/lib/photo-sync/.venv/bin/python /usr/local/lib/photo-sync/photo_sync.py
-  cwd: /usr/local/lib/photo-sync
-  config: /etc/joba-alben/summer-2024.photo-sync.yaml   # generate: joba-alben --instance summer-2024 photosync-config
+  cmd: /usr/local/lib/joba-fotoarchiv/.venv/bin/python /usr/local/lib/joba-fotoarchiv/joba_fotoarchiv.py
+  cwd: /usr/local/lib/joba-fotoarchiv
+  config: /etc/joba-alben/summer-2024.fotoarchiv.yaml   # generate: joba-alben --instance summer-2024 fotoarchiv-config
   describe_instructions: ""            # optional album style for the AI texts, e.g. 'personal, first names only, no scan remarks'
 
 mail:

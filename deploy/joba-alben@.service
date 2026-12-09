@@ -12,7 +12,7 @@ Environment=HOME=/var/lib/joba-alben
 ExecStart=/usr/local/lib/joba-alben/.venv/bin/joba-alben --instance %i serve
 Restart=on-failure
 RestartSec=5
-# hardening; PhotoSync (subprocess) needs the GPU and the shared faces DB (see paths.conf drop-in)
+# hardening; Joba_Fotoarchiv (subprocess) needs the GPU and the shared faces DB (see paths.conf drop-in)
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

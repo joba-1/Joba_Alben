@@ -24,7 +24,7 @@ client) and **Playwright** (headless Chromium and WebKit, with phone and desktop
 
 **Import**
 - Hashing and dedupe.
-- EXIF and XMP extraction (fixtures: HEIC with PhotoSync XMP, JPEG without metadata, a rotated
+- EXIF and XMP extraction (fixtures: HEIC with Joba_Fotoarchiv XMP, JPEG without metadata, a rotated
   photo).
 - Derivatives contain **no** EXIF or GPS.
 
@@ -73,7 +73,7 @@ These cover spec-auth R4, R5, R6 and R11, with a test each:
   when the policy is `remove`.
 
 **Integration**
-- PhotoSync stub. The worker re-reads the sidecar and creates AI text versions, and a
+- Joba_Fotoarchiv stub. The worker re-reads the sidecar and creates AI text versions, and a
   human-edited field keeps its human text.
 
 **E2E**
@@ -103,9 +103,9 @@ The app's CSP forbids string eval, so the scripts poll from Python rather than u
 
 - pytest: 64 passing.
 - The E2E scripts (smoke, upload, live with two people and with one login on two devices,
-  full view, dialogs) pass against a dev instance seeded with 52 photos that have PhotoSync
+  full view, dialogs) pass against a dev instance seeded with 52 photos that have Joba_Fotoarchiv
   sidecars.
-- The PhotoSync integration was verified against the real pipeline with a **copy** of the faces
+- The Joba_Fotoarchiv integration was verified against the real pipeline with a **copy** of the faces
   DB: faces got known names, the local LLM produced the de+en texts, and the worker turned them
   into AI text versions.
 - Not yet run: WebKit/Safari, and real phones over the internet.

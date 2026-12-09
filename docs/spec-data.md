@@ -23,7 +23,7 @@ text_version (id, photo_id NULL, page_id NULL, field 'title'|'description'|'page
 arrange_log  (id, rev, author, ts, op_json, inverse_json)
 upload       (id, owner, name, size, mtime, sha256, offset, location_policy, note,
               batch, state 'open'|'complete'|'aborted', created_at, updated_at, photo_id)
-job          (id, kind 'derive'|'photosync'|'reprocess', payload_json, state, tries,
+job          (id, kind 'derive'|'fotoarchiv'|'reprocess', payload_json, state, tries,
               not_before, last_error, created_at, updated_at)
 show         (id, presenter, started_at, ended_at)
 chat_msg     (id, show_id NULL, author, photo_id NULL, body NULL, ts, edited_at, deleted_at)
@@ -44,7 +44,7 @@ trash.
 - A save sends `parent_id`. If that is stale, the server returns **409** with the current
   version.
 - A restore inserts a new version with the old body (append-only history).
-- **AI updates** from PhotoSync (`source=ai`) never displace a human version: if the newest
+- **AI updates** from Joba_Fotoarchiv (`source=ai`) never displace a human version: if the newest
   version is `source=user`, the AI text is inserted *before* it in the history, with an older
   `created_at`, and does not become current.
 
@@ -73,7 +73,7 @@ R+1 as one logged batch.
 
 Page titles are text versions with `page_id` set. They are not arrangement ops.
 
-## 4. Seed import mapping (PhotoSync `.txt` sidecar)
+## 4. Seed import mapping (Joba_Fotoarchiv `.txt` sidecar)
 
 | Sidecar section | Target |
 |---|---|

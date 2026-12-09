@@ -1,4 +1,4 @@
-"""Parser for PhotoSync `.txt` sidecars (docs/spec-data.md §4).
+"""Parser for Joba_Fotoarchiv `.txt` sidecars (docs/spec-data.md §4).
 
 A sidecar is Markdown-ish: `## Section` headers followed by free text or
 `- key: value` lines. Unknown sections are ignored.
@@ -113,7 +113,7 @@ def parse(text: str) -> Sidecar:
 
 
 def taken_to_iso(raw: str | None) -> tuple[str | None, str | None]:
-    """Map PhotoSync / EXIF date strings to (ISO-ish string, precision)."""
+    """Map Joba_Fotoarchiv / EXIF date strings to (ISO-ish string, precision)."""
     if not raw:
         return None, None
     raw = raw.strip()

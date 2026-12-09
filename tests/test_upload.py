@@ -153,16 +153,16 @@ def test_gps_kept_and_removable_later(ute, state):
     assert "GPSLatitude" not in out
 
 
-def test_photosync_sidecar_reread_keeps_human_edits(ute, state):
+def test_fotoarchiv_sidecar_reread_keeps_human_edits(ute, state):
     pid = upload(ute, jpeg_bytes((7, 7, 7))).json()["photo_id"]
     run_jobs(state)
     row = state.db.q1("SELECT rel_path FROM photo WHERE id=?", (pid,))
     sc = state.cfg.data_dir / "library" / (row["rel_path"] + ".txt")
     assert "Uploaded by Ute" in sc.read_text()
-    assert row["rel_path"].startswith("uploads/")  # PhotoSync's tree holds uploads only
+    assert row["rel_path"].startswith("uploads/")  # Joba_Fotoarchiv's tree holds uploads only
     # a human writes a German title first
     ute.post("/api/text", json={"photo": pid, "field": "title", "lang": "de", "body": "Mein Titel", "parent": None})
-    # PhotoSync writes its sidecar
+    # Joba_Fotoarchiv writes its sidecar
     sc.write_text(sc.read_text() + "\n## Title\n\nAI title\n\n## Titel\n\nKI-Titel\n\n## Description\n\nAI text\n"
                   "\n## People\n\nKnown: Ute\n", encoding="utf-8")
     import os, time

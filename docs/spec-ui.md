@@ -52,7 +52,7 @@ Dragging files from the desktop onto *any* album screen opens the upload dialog 
   - chat comments on this photo, from shows. Own comments can be edited or deleted, and a new comment can be added outside a show too.
   - **location**, when kept: the place name (with "likely" if uncertain) and an OpenStreetMap link. The link is generated only on click, so no third-party request happens on page load.
   - **people**: the names from face recognition, as small chips.
-  - the uploader, and "✨ description being created…" while PhotoSync is working.
+  - the uploader, and "✨ description being created…" while Joba_Fotoarchiv is working.
 - **Navigation.** Swipe, ←/→ or the arrow buttons move to prev/next across pages. Esc and ↑
   go back to the album at the page of this photo.
 - Tap or click on the photo opens **full view**.

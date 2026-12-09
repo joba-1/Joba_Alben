@@ -25,7 +25,7 @@ joba-alben --instance summer-2024 import /path/to/photos [--per-page 4]
 ```
 
 Member uploads take the path described in [spec-upload.md](spec-upload.md). The seed import is
-the admin's bulk path for photos that **already have PhotoSync sidecars**:
+the admin's bulk path for photos that **already have Joba_Fotoarchiv sidecars**:
 
 1. **Copy.** Each image is copied into `library/YYYY/MM/` together with its `.txt` sidecar.
    The SHA-256 is recorded, so re-running the import is idempotent. Location policy: `keep`,

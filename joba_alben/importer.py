@@ -1,4 +1,4 @@
-"""Seed import of photos that already carry PhotoSync sidecars (docs/spec-images.md §2)."""
+"""Seed import of photos that already carry Joba_Fotoarchiv sidecars (docs/spec-images.md §2)."""
 
 from __future__ import annotations
 

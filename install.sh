@@ -6,7 +6,7 @@
 #
 # Installs code + uv venv to /usr/local/lib/joba-alben (shared by all instances),
 # the service user `joba-alben`, /etc/joba-alben/<instance>.yaml (created from the example on
-# the first run, which then stops so you can edit it), the generated PhotoSync config, data dir, systemd units, the
+# the first run, which then stops so you can edit it), the generated Joba_Fotoarchiv config, data dir, systemd units, the
 # Apache location file. `install.sh portal` sets up the start page instead. Apache is not reloaded
 # automatically (a reload may disturb other sites on the same server).
 #
@@ -14,13 +14,13 @@
 #   APACHE_CONF_DIR   where Apache includes extra config  (default: none -> files are only
 #                     written to /etc/joba-alben/apache/ for you to include)
 #   BACKUP_DIR        backup target, one subdirectory per instance  (default /var/backups/joba-alben)
-#   PHOTOSYNC_CONFIG  PhotoSync's system config   (default /etc/photo-sync/config.yaml)
-#   PHOTOSYNC_STATE   PhotoSync service home with the face models (default /var/lib/photo-sync)
+#   FOTOARCHIV_CONFIG  Joba_Fotoarchiv's system config   (default /etc/joba-fotoarchiv/config.yaml)
+#   FOTOARCHIV_STATE   Joba_Fotoarchiv service home with the face models (default /var/lib/joba-fotoarchiv)
 set -euo pipefail
 [ -f /etc/joba-alben/install.env ] && . /etc/joba-alben/install.env
 APACHE_CONF_DIR=${APACHE_CONF_DIR:-}
-PHOTOSYNC_CONFIG=${PHOTOSYNC_CONFIG:-/etc/photo-sync/config.yaml}
-PHOTOSYNC_STATE=${PHOTOSYNC_STATE:-/var/lib/photo-sync}
+FOTOARCHIV_CONFIG=${FOTOARCHIV_CONFIG:-/etc/joba-fotoarchiv/config.yaml}
+FOTOARCHIV_STATE=${FOTOARCHIV_STATE:-/var/lib/joba-fotoarchiv}
 
 INST=${1:?usage: sudo ./install.sh <album>|portal [port]}
 PORT=${2:-8127}
@@ -97,12 +97,12 @@ if [ ! -f "$ETC/$INST.yaml" ]; then
     exit 0
 fi
 
-log "5) PhotoSync access (models, faces DB, geocode cache)"
-if [ -f "$PHOTOSYNC_CONFIG" ]; then
-    "$PREFIX/.venv/bin/joba-alben" --config "$ETC/$INST.yaml" photosync-config --base "$PHOTOSYNC_CONFIG" --out "$ETC/$INST.photo-sync.yaml"
-    [ -d $STATE/.insightface ] || { [ -d "$PHOTOSYNC_STATE/.insightface" ] && rsync -a "$PHOTOSYNC_STATE/.insightface" $STATE/; }
+log "5) Joba_Fotoarchiv access (models, faces DB, geocode cache)"
+if [ -f "$FOTOARCHIV_CONFIG" ]; then
+    "$PREFIX/.venv/bin/joba-alben" --config "$ETC/$INST.yaml" fotoarchiv-config --base "$FOTOARCHIV_CONFIG" --out "$ETC/$INST.fotoarchiv.yaml"
+    [ -d $STATE/.insightface ] || { [ -d "$FOTOARCHIV_STATE/.insightface" ] && rsync -a "$FOTOARCHIV_STATE/.insightface" $STATE/; }
     chown -R $APP_USER:$APP_USER $STATE/.insightface 2>/dev/null || true
-    mapfile -t DIRS < <("$PREFIX/.venv/bin/python" - "$ETC/$INST.photo-sync.yaml" <<'PY'
+    mapfile -t DIRS < <("$PREFIX/.venv/bin/python" - "$ETC/$INST.fotoarchiv.yaml" <<'PY'
 import sys, yaml
 from pathlib import Path
 c = yaml.safe_load(open(sys.argv[1]))
@@ -112,7 +112,7 @@ for p in {Path(c.get("faces", {}).get("db", "")).parent, Path(c.get("photon", {}
 PY
 )
     {
-        echo "# written by joba-alben install.sh: PhotoSync's shared state"
+        echo "# written by joba-alben install.sh: Joba_Fotoarchiv's shared state"
         echo "[Service]"
         for d in "${DIRS[@]}"; do
             owner=$(stat -c %U "$d")
@@ -131,7 +131,7 @@ PY
     install -m 644 /tmp/joba-alben-paths.conf /etc/systemd/system/joba-alben@.service.d/paths.conf
     rm -f /tmp/joba-alben-paths.conf
 else
-    log "   no $PHOTOSYNC_CONFIG - uploads get no AI descriptions (photosync.enabled: false)"
+    log "   no $FOTOARCHIV_CONFIG - uploads get no AI descriptions (fotoarchiv.enabled: false)"
 fi
 
 log "6) systemd units"
