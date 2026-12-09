@@ -69,5 +69,12 @@ Site-specific paths go into `/etc/fotoalbum/install.env`. See [docs/admin.md](do
 | [docs/spec-ui.md](docs/spec-ui.md), [spec-live.md](docs/spec-live.md), [spec-upload.md](docs/spec-upload.md), [spec-images.md](docs/spec-images.md), [spec-data.md](docs/spec-data.md) | Components |
 | [docs/admin.md](docs/admin.md), [docs/user.md](docs/user.md), [docs/test.md](docs/test.md) | Operations, users, tests |
 
+## License
+
+Copyright (C) 2026 Joachim Banzhaf. Fotoalbum is free software under the
+[GNU General Public License v3.0 or later](LICENSE): you may use, change and pass it on, and
+whoever passes on a changed version must publish its source under the same license.
+
+Bundled and used third-party code keeps its own license (all GPL-compatible):
 Vendored front-end libraries: [SortableJS](https://github.com/SortableJS/Sortable) and
 [PhotoSwipe](https://photoswipe.com) (MIT, licenses in `fotoalbum/static/vendor/`).

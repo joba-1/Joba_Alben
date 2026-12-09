@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set de = lang == 'de' %}
+{% block bodyclass %}plain{% endblock %}
+{% block body %}
+<main class="card login">
+  <img class="logo" src="{{ url('/static/logo.svg') }}" alt="" width="72" height="72">
+  <h1>{{ title }}</h1>
+  {% if done %}
+    <p>{{ 'Danke! ' ~ admin_name ~ ' bekommt deine Anfrage per Mail. Sobald du freigeschaltet bist, kannst du dich mit deiner Adresse anmelden.' if de else 'Thanks! ' ~ admin_name ~ ' gets your request by mail. Once you are added, you can log in with your address.' }}</p>
+    <p><a href="{{ url('/login') }}">{{ 'Zur Anmeldung' if de else 'To the login' }}</a></p>
+  {% else %}
+    <p class="muted">{{ 'Dieses Album ist privat. Wenn du dazugehörst, bitte hier um Zugang:' if de else 'This album is private. If you belong to the group, ask for access here:' }}</p>
+    <form method="post" action="{{ url('/request-access') }}">
+      <input type="hidden" name="ts" value="{{ ts }}">
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label for="name">{{ 'Name' }}</label>
+      <input id="name" name="name" maxlength="100" required value="{{ name or '' }}" autocomplete="name">
+      <label for="email">{{ 'E-Mail-Adresse' if de else 'Email address' }}</label>
+      <input id="email" name="email" type="email" maxlength="254" required value="{{ email or '' }}" autocomplete="email">
+      <label for="message">{{ 'Nachricht (wer bist du, woher kennst du die Gruppe?)' if de else 'Message (who are you, how do you know the group?)' }}</label>
+      <textarea id="message" name="message" maxlength="1000" rows="4">{{ message or '' }}</textarea>
+      {% if error == 'fields' %}<p class="error">{{ 'Bitte Name und gültige Adresse angeben.' if de else 'Please give a name and a valid address.' }}</p>{% endif %}
+      {% if error == 'later' %}<p class="error">{{ 'Zu viele Anfragen – bitte später noch einmal.' if de else 'Too many requests – please try again later.' }}</p>{% endif %}
+      <button class="primary" type="submit">{{ 'Anfrage senden' if de else 'Send request' }}</button>
+    </form>
+    <p class="muted small sep"><a href="{{ url('/login') }}">{{ 'Ich bin schon eingeladen' if de else 'I am already invited' }}</a></p>
+  {% endif %}
+</main>
+{% endblock %}

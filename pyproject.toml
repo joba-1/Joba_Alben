@@ -2,6 +2,9 @@
 name = "fotoalbum"
 version = "1.0.0"
 description = "Private shared photo album: arrange, describe, upload and present photos together"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Joachim Banzhaf" }]
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
@@ -22,7 +25,7 @@ e2e = ["playwright>=1.49"]          # browser tests in tests/e2e (optional)
 fotoalbum = "fotoalbum.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]   # SPDX license expressions
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
