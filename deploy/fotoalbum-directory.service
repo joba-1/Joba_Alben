@@ -1,0 +1,6 @@
+[Unit]
+Description=Regenerate the /album/ directory page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/fotoalbum/.venv/bin/fotoalbum directory --config-dir /etc/fotoalbum --out /srv/www/htdocs/album/index.html

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Fotoalbum %i backup
+
+[Timer]
+OnCalendar=*-*-* 03:41
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

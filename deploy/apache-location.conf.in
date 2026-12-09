@@ -1,0 +1,13 @@
+# Fotoalbum instance "@INSTANCE@" — /album/@INSTANCE@/ -> 127.0.0.1:@PORT@
+#
+# Intentionally NOT behind the SSO proxy: the app authenticates its guests itself
+# (email code + device cookie, see docs/spec-auth.md in the fotoalbum repo).
+# Apache >= 2.4.47: upgrade=websocket proxies the live-show WebSocket.
+RedirectMatch permanent ^/album/@INSTANCE@$ /album/@INSTANCE@/
+ProxyPass        /album/@INSTANCE@/ http://127.0.0.1:@PORT@/ upgrade=websocket timeout=3600
+ProxyPassReverse /album/@INSTANCE@/ http://127.0.0.1:@PORT@/
+<Location /album/@INSTANCE@/>
+    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+    Header always set X-Robots-Tag "noindex, nofollow"
+    LimitRequestBody 4194304
+</Location>

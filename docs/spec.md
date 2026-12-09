@@ -181,14 +181,15 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | Q2 | German UI, English for browsers set to English. |
 | Q3 | One album per instance; other groups get their own instance. |
 | Q4 | URL `/album/summer-2024/` on 443. The same-origin trade-off is in spec-auth R5. |
-| Q5 | The uploader decides per upload, with a per-photo override: keep (shown and downloadable) or remove (stripped before processing). **Proposed default in the dialog: remove** (privacy by default). Note that *remove → keep* cannot be undone later, because the coordinates are gone. **Open: confirm the default.** |
+| Q5 | The uploader decides per upload, with a per-photo override: keep (shown and downloadable) or remove (stripped before processing). **Default in the dialog: remove** (privacy by default). Note that *remove → keep* cannot be undone later, because the coordinates are gone. **Still to be confirmed by the owner.** |
 | Q6 | Chat is kept as photo comments. Authors can edit or delete their own messages, which are marked as such. |
 
 ## 7. Milestones
 
 | Version | Content |
 |---|---|
-| 0.1 | Seed import, album/photo/full views, auth, downloads, text versions, arrangement with undo, feedback, deployment. |
-| 0.2 | Uploads (resumable) with the PhotoSync pipeline and location choice. |
-| 0.3 | Live shows, chat, photo comments. |
+| 0.1 ✔ | Seed import, album/photo/full views, auth, downloads, text versions, arrangement with undo, feedback, access requests. |
+| 0.2 ✔ | Uploads (resumable) with the PhotoSync pipeline and location choice. |
+| 0.3 ✔ | Live shows, chat, photo comments. Deployment files (`install.sh`, units, Apache location). |
+| 0.3.x | Go-live on the server: real allowlist, Apache reload, wiki page, GitHub repo. |
 | 0.4 | Polish: admin web UI (trash, rollback, devices), auto re-translation of edited texts, E2E suite complete. |

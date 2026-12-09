@@ -9,7 +9,8 @@ startup. An instance holds exactly one album, so there is no album table: album 
 ```
 meta         (key PRIMARY KEY, value)              -- schema_version, album_rev
 page         (id, position UNIQUE, created_at)    -- position dense 0..n-1
-photo        (id, sha256 UNIQUE, rel_path, orig_name, ext, width, height, bytes,
+photo        (id, sha256 UNIQUE,                    -- status: new (no derivatives yet, hidden) | processing | ready
+              rel_path, orig_name, ext, width, height, bytes,
               taken_at, taken_precision 'second'|'day'|'month'|'year'|NULL,
               exif_json, location_json, people_json, keywords_json,
               dominant_rgb, uploader, location_policy 'keep'|'remove',
@@ -30,7 +31,7 @@ feedback     (id, author, category, body, context_json, ts, handled_at)
 login_code   (id, email, code_hash, expires_at, attempts_left, used_at, ip, ua)
 session      (id, email, token_hash UNIQUE, remember, created_at, last_seen_at,
               expires_at, absolute_expires_at, ua, ip_last)
-rate_event   (scope, key, ts)                     -- sliding-window limiter, pruned hourly
+access_request (id, name, email, message, ip, ts, notified_at, granted_at)
 ```
 
 Placement is stored directly on `photo` (`page_id`, `position`), because a photo appears on
@@ -91,3 +92,9 @@ Page titles are text versions with `page_id` set. They are not arrangement ops.
 - Login codes are deleted 24 h after they expire, and sessions 7 days after they expire.
 - Aborted or stale upload parts are deleted after 7 days. Trash is kept until the admin empties
   it.
+
+## 6. Rate limiting
+
+Login-code limits are counted from `login_code` rows, so they survive restarts. All other
+limits (chat, feedback, uploads, ops, show state) are in-memory sliding windows in the single
+service process. A restart resets them, which is acceptable.

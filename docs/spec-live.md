@@ -68,6 +68,14 @@ view are sent as normalised coordinates, at most 4 per second, so watchers see t
 - **Presenter extras:** the watcher count and who is following, and a "⟲ bring everyone back"
   button that resets all watchers to following.
 - **Editing your own messages.** Authors can edit or delete their messages at any time, during the show and later as photo comments. Edited messages show "(edited)", and deleted ones "Message deleted", keeping the slot so the conversation still makes sense. The text of deleted messages is removed from the DB, not just hidden.
+- **One show per presenter.** Starting a new show ends that presenter's older, orphaned show,
+  for example after a crash or when a browser was closed.
+- **Leaving fullscreen.** In browser fullscreen, Esc is consumed by the browser. Leaving
+  fullscreen therefore closes the full view, so that presenter and watchers return to the photo
+  view in one step.
+- **No dropped states.** The server never drops presenter states by time. The client coalesces
+  them to about 4 per second, and a rate limit of 50 per 10 s caps abuse. Dropping states had
+  left watchers one step behind after quick page turns, which the E2E test found.
 - **Persistence.** Only chat messages and show start/end are stored, while the view state is
   kept in memory. A restart of the service ends running shows. Clients show "Show ended
   (server restart). Start again?"

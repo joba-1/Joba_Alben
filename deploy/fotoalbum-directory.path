@@ -1,0 +1,9 @@
+# regenerate the public /album/ index whenever an instance config changes
+[Unit]
+Description=Watch /etc/fotoalbum for the /album/ directory page
+
+[Path]
+PathChanged=/etc/fotoalbum
+
+[Install]
+WantedBy=multi-user.target

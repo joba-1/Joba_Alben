@@ -1,14 +1,50 @@
-# Fotoalbum — user guide (skeleton, will become the in-app help page)
+# Fotoalbum — Kurzanleitung / quick guide
 
-1. **Log in.** Enter your email address and type in the 6-digit code from the mail. Untick
-   "Stay logged in" on devices that are not yours.
-2. **Browse.** Swipe or use the arrow keys to turn pages, tap a photo for details, and tap again
-   for fullscreen.
-3. **Download.** ⬇ in the photo view gives you the original in full quality.
-4. **Arrange.** Switch on ✥ Arrange, then drag photos or use ⋯ → "Move to page…". Changes apply
-   for everybody, and you can always undo them.
-5. **Describe.** ✎ next to the title or description. 🕘 shows earlier versions.
-6. **Present or watch.** ▶ Present starts a show, and the others tap "Watch". ⟲ brings you back
-   after looking around. 💬 opens the chat.
-7. **Feedback.** 💬 Feedback in the header sends your idea or problem straight to Alex.
-8. **My devices** (menu → Me): see where you are logged in and log out devices.
+## Deutsch
+
+**Anmelden.** E-Mail-Adresse eingeben und den 6-stelligen Code aus der Mail eintippen. Auf fremden
+oder geteilten Geräten den Haken „angemeldet bleiben“ entfernen. Den Code nie weitergeben.
+
+**Ansehen.** Seiten wischen oder mit ← → blättern. Ein Foto antippen, um Titel, Beschreibung,
+Personen, Ort und Kommentare zu sehen. Noch einmal antippen ergibt Vollbild mit Zoom.
+„Original herunterladen“ liefert die volle Qualität.
+
+**Hochladen.** ⬆ antippen oder Fotos und ganze Ordner einfach ins Fenster ziehen. Vorher wählst
+du, ob der Aufnahmeort bleiben oder entfernt werden soll. Ein Upload lässt sich pausieren,
+fortsetzen und abbrechen. Bricht die Verbindung ab, dieselben Dateien einfach noch einmal
+hineinziehen: es geht dort weiter, wo es aufgehört hat. Titel und Beschreibung schreibt nach
+ein paar Minuten die KI. Du kannst sie jederzeit ändern.
+
+**Anordnen.** ✥ schaltet den Anordnen-Modus ein. Darin Fotos ziehen, auch auf andere Seiten, oder
+über ⋯ „Auf Seite … verschieben“. Die Änderungen gelten für alle, und „Rückgängig“ macht sie
+ungeschehen.
+
+**Texte.** ✎ bearbeitet Titel und Beschreibung, 🕘 zeigt frühere Fassungen und kann sie
+wiederherstellen.
+
+**Vorführen.** ▶ startet eine Vorführung. Die anderen tippen auf „Zuschauen“ und sehen, was du
+zeigst. Wer selbst herumblättert, kommt mit ⟲ wieder zurück. 💬 öffnet den Chat. Eigene
+Nachrichten kannst du bearbeiten und löschen, und sie bleiben als Kommentar am Foto.
+
+**Feedback.** 💬 Feedback schickt Alex eine Nachricht.
+
+**Ich.** Hier siehst du deine angemeldeten Geräte und kannst fremde abmelden.
+
+## English
+
+**Log in** with your email address and the 6-digit code from the mail. Untick "stay logged in" on
+shared devices.
+
+**Browse:** swipe or use ← →. Tap a photo for details, tap again for fullscreen.
+
+**Upload:** tap ⬆, or drag photos or folders into the window. Choose whether to keep the location.
+You can pause, continue and abort uploads, and they resume after interruptions.
+
+**Arrange:** ✥, then drag photos or use ⋯. Changes apply for everyone, and you can undo them.
+
+**Texts:** ✎ edits, 🕘 shows earlier versions.
+
+**Present:** ▶ starts a show; others tap "Watch". ⟲ takes you back. 💬 opens the chat, and you can
+edit or delete your own messages.
+
+**Feedback:** "Feedback" sends a message to Alex.
