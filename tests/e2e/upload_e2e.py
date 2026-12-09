@@ -108,6 +108,17 @@ with sync_playwright() as p:
     page.click(".uq-head button[title='Alle fortsetzen']")
     wait_until(page, "els => els.length && els.every(e => e.dataset.state === 'done')", ".uq-item")
     page.screenshot(path=OUT / "upload-done.png")
+    # finished uploads cannot be aborted (not even optically), and the queue tidies itself up
+    abort_visible = page.locator(".uq-head button[title='Alle abbrechen']").is_visible()
+    states = page.eval_on_selector_all(".uq-item", "els => els.map(e => e.dataset.state)")
+    print("after done: abort-all visible:", abort_visible, "| states:", states)
+    assert not abort_visible and all(st == "done" for st in states)
+    end = time.time() + 10
+    while time.time() < end and page.eval_on_selector(".uqueue", "q => !q.hidden"):
+        time.sleep(0.3)
+    hidden = page.eval_on_selector(".uqueue", "q => q.hidden")
+    print("queue hidden by itself after completion:", hidden)
+    assert hidden
     # watcher sees a new page appear without reloading
     wait_until(watcher, f"els => els.length > {n_before}", ".mini", 30)
     print("watcher pages:", n_before, "->", watcher.locator(".mini").count())

@@ -130,7 +130,9 @@ class Uploads:
         return new
 
     def abort(self, uid: str, owner: str) -> None:
-        self.get(uid, owner)
+        row = self.get(uid, owner)
+        if row["state"] == "complete":   # the photo is in the album already: nothing to abort
+            raise UploadError("already_complete", 409, photo_id=row["photo_id"])
         self.part(uid).unlink(missing_ok=True)
         with self.db.tx() as c:
             c.execute("UPDATE upload SET state='aborted', updated_at=? WHERE id=?", (time.time(), uid))

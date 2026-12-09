@@ -7,6 +7,9 @@ import { t } from './i18n.js';
 const IMG_RE = /\.(jpe?g|png|heic|heif|webp|avif|tiff?)$/i;
 const PARALLEL = 2;
 const MAX_TRIES = 8;
+const ACTIVE = ['queued', 'hashing', 'uploading', 'waiting', 'finishing'];   // still in progress
+const ABORTABLE = ['queued', 'hashing', 'uploading', 'waiting', 'paused', 'failed'];   // not yet on the server
+const AUTO_HIDE_MS = 5000;   // a finished queue without problems disappears by itself
 
 function isImage(f) { return IMG_RE.test(f.name) || /^image\//.test(f.type); }
 
@@ -124,9 +127,14 @@ export class Uploader {
       this.running++;
       this.process(it).finally(() => { this.running--; this.pump(); });
     }
-    if (!this.items.some(i => ['queued', 'hashing', 'uploading'].includes(i.state)) && this.items.some(i => i.state === 'done')) {
+    clearTimeout(this._hideT);
+    if (!this.items.some(i => ACTIVE.includes(i.state)) && this.items.some(i => i.state === 'done')) {
       if (!this._doneToast) { this._doneToast = true; toast(t('uploadDone')); }
     } else this._doneToast = false;
+    // all finished and nothing left to decide (no failed or paused uploads): tidy up
+    if (this.items.length && this.items.every(i => ['done', 'duplicate', 'aborted'].includes(i.state))) {
+      this._hideT = setTimeout(() => this.closePanel(), AUTO_HIDE_MS);
+    }
   }
 
   async process(it) {
@@ -183,9 +191,10 @@ export class Uploader {
   pause(it) { if (['queued', 'uploading', 'waiting', 'hashing'].includes(it.state)) { it.state = 'paused'; it.ctrl?.abort(); this.pump(); } }
   resume(it) { if (it.state === 'paused' || (it.state === 'failed' && !it.fatal)) { it.state = 'queued'; it.tries = 0; it.error = ''; this.pump(); } }
   async abort(it) {
-    const was = it.state;
+    // finished uploads ('finishing' is the server storing the photo) cannot be aborted any more
+    if (!ABORTABLE.includes(it.state)) return;
     it.state = 'aborted'; it.ctrl?.abort();
-    if (it.id && !['done', 'duplicate'].includes(was)) { try { await api('DELETE', `/api/uploads/${it.id}`); } catch { /* gone */ } }
+    if (it.id) { try { await api('DELETE', `/api/uploads/${it.id}`); } catch { /* gone or already complete */ } }
     this.pump();
   }
   all(fn) { [...this.items].forEach(i => fn.call(this, i)); }
@@ -199,9 +208,9 @@ export class Uploader {
         h('div', { class: 'uq-head' },
           h('button', { class: 'link', onclick: () => this.panel.classList.toggle('min') }, this.summary),
           h('span', { class: 'grow' }),
-          h('button', { class: 'icon', title: t('pauseAll'), 'aria-label': t('pauseAll'), onclick: () => this.all(this.pause) }, '⏸'),
-          h('button', { class: 'icon', title: t('resumeAll'), 'aria-label': t('resumeAll'), onclick: () => this.all(this.resume) }, '▶'),
-          h('button', { class: 'icon', title: t('abortAll'), 'aria-label': t('abortAll'), onclick: () => this.all(this.abort) }, '✕'),
+          this.btnPauseAll = h('button', { class: 'icon', title: t('pauseAll'), 'aria-label': t('pauseAll'), onclick: () => this.all(this.pause) }, '⏸'),
+          this.btnResumeAll = h('button', { class: 'icon', title: t('resumeAll'), 'aria-label': t('resumeAll'), onclick: () => this.all(this.resume) }, '▶'),
+          this.btnAbortAll = h('button', { class: 'icon', title: t('abortAll'), 'aria-label': t('abortAll'), onclick: () => this.all(this.abort) }, '✕'),
           h('button', { class: 'icon', title: t('close'), 'aria-label': t('close'), onclick: () => this.closePanel() }, '▾')),
         this.list);
       document.body.append(this.panel);
@@ -212,7 +221,8 @@ export class Uploader {
   }
 
   closePanel() {
-    if (this.items.some(i => ['queued', 'hashing', 'uploading', 'waiting', 'finishing'].includes(i.state))) { this.panel.classList.add('min'); return; }
+    clearTimeout(this._hideT);
+    if (this.items.some(i => ACTIVE.includes(i.state))) { this.panel.classList.add('min'); return; }
     this.items = this.items.filter(i => ['paused', 'failed'].includes(i.state));
     if (!this.items.length) this.panel.hidden = true; else this.render();
   }
@@ -225,6 +235,10 @@ export class Uploader {
     const bytes = this.items.reduce((a, i) => a + i.file.size, 0);
     const sent = this.items.reduce((a, i) => a + (['done', 'duplicate'].includes(i.state) ? i.file.size : i.offset), 0);
     this.summary.textContent = `⬆ ${done}/${n} · ${Math.round(100 * sent / Math.max(1, bytes))} %${failed ? ` · ${failed} ${t('failed')}` : ''}`;
+    // global buttons only when they can do something
+    this.btnPauseAll.hidden = !this.items.some(i => ['queued', 'uploading', 'waiting', 'hashing'].includes(i.state));
+    this.btnResumeAll.hidden = !this.items.some(i => i.state === 'paused' || (i.state === 'failed' && !i.fatal));
+    this.btnAbortAll.hidden = !this.items.some(i => ABORTABLE.includes(i.state));
     for (const it of this.items) {
       if (!it.el) { it.el = this.itemEl(it); this.list.append(it.el); }
       this.renderItem(it);
@@ -253,7 +267,7 @@ export class Uploader {
     if (['queued', 'uploading', 'waiting', 'hashing'].includes(it.state)) btns.push(b('⏸', t('pause'), this.pause));
     if (it.state === 'paused') btns.push(b('▶', t('resume'), this.resume));
     if (it.state === 'failed' && !it.fatal) btns.push(b('↻', t('retry'), this.resume));
-    if (!['done', 'duplicate', 'aborted'].includes(it.state)) btns.push(b('✕', t('abort'), this.abort));
+    if (ABORTABLE.includes(it.state)) btns.push(b('✕', t('abort'), this.abort));
     if (it.photo && ['done', 'duplicate'].includes(it.state)) btns.push(h('button', { class: 'link', onclick: () => this.app.navigate(`/photo/${it.photo}`) }, t('show')));
     it.btns.replaceChildren(...btns);
   }

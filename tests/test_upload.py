@@ -178,3 +178,14 @@ def test_location_choice_is_required(ute):
     data = jpeg_bytes((3, 1, 4))
     r = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
     assert r.status_code == 400 and r.json()["error"] == "location_required"
+
+
+def test_abort_after_complete_is_refused(ute, state):
+    data = jpeg_bytes((2, 7, 1))
+    sha = hashlib.sha256(data).hexdigest()
+    uid = ute.post("/api/uploads", json={"name": "a.jpg", "size": len(data), "sha256": sha, "location": "keep"}).json()["id"]
+    ute.patch(f"/api/uploads/{uid}", content=data, headers={"Upload-Offset": "0"})
+    pid = ute.post(f"/api/uploads/{uid}/complete").json()["photo_id"]
+    r = ute.delete(f"/api/uploads/{uid}")
+    assert r.status_code == 409 and r.json() == {"error": "already_complete", "photo_id": pid}
+    assert state.db.q1("SELECT state FROM upload WHERE id=?", (uid,))[0] == "complete"
