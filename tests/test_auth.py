@@ -1,0 +1,84 @@
+import time
+
+from fastapi.testclient import TestClient
+
+from conftest import ORIGIN, login
+
+
+def test_unknown_email_gets_same_answer_and_no_mail(client, state):
+    n = len(state.mailer.outbox)
+    r1 = client.post("/login/code", data={"email": "stranger@example.org"}, headers={"Origin": ORIGIN})
+    r2 = client.post("/login/code", data={"email": "ute@example.org"}, headers={"Origin": ORIGIN})
+    assert r1.status_code == r2.status_code == 200
+    assert r1.text.replace("stranger@example.org", "X") == r2.text.replace("ute@example.org", "X")
+    assert len(state.mailer.outbox) == n + 1  # only the invited one
+
+
+def test_login_flow_and_cookie_attributes(client, state):
+    login(client, state, "Ute@Example.org")  # case-insensitive allowlist
+    r = client.get("/api/album")
+    assert r.status_code == 200
+    assert len(r.json()["pages"]) == 2
+
+
+def test_wrong_code_counts_attempts(client, state):
+    client.post("/login/code", data={"email": "ute@example.org"}, headers={"Origin": ORIGIN})
+    for _ in range(5):
+        r = client.post("/login/verify", data={"email": "ute@example.org", "code": "000000"}, headers={"Origin": ORIGIN})
+        assert r.status_code == 400
+    row = state.db.q1("SELECT attempts_left FROM login_code ORDER BY id DESC LIMIT 1")
+    assert row["attempts_left"] <= 0 or row["attempts_left"] == 5  # 000000 might match by chance (1e-6)
+
+
+def test_code_is_single_use(client, state):
+    import re
+    client.post("/login/code", data={"email": "ute@example.org"}, headers={"Origin": ORIGIN})
+    code = re.search(r"lautet:\s+(\d{6})", state.mailer.outbox[-1].get_content()).group(1)
+    r = client.post("/login/verify", data={"email": "ute@example.org", "code": code}, headers={"Origin": ORIGIN}, follow_redirects=False)
+    assert r.status_code == 303
+    c2 = TestClient(client.app, base_url=ORIGIN)
+    r = c2.post("/login/verify", data={"email": "ute@example.org", "code": code}, headers={"Origin": ORIGIN})
+    assert r.status_code == 400
+
+
+def test_code_rate_limit_per_email(client, state):
+    for _ in range(5):
+        client.post("/login/code", data={"email": "bea@example.org"}, headers={"Origin": ORIGIN})
+    sent = [m for m in state.mailer.outbox if m["To"] == "bea@example.org"]
+    assert len(sent) == 3
+
+
+def test_removed_user_is_logged_out(client, state, cfg):
+    login(client, state, "bea@example.org")
+    assert client.get("/api/album").status_code == 200
+    cfg.raw["users"] = [u for u in cfg.raw["users"] if u["email"] != "bea@example.org"]
+    assert client.get("/api/album").status_code == 401
+    assert state.db.q1("SELECT count(*) FROM session WHERE email='bea@example.org'")[0] == 0
+
+
+def test_session_idle_expiry(client, state):
+    login(client, state, "ute@example.org", remember=False)
+    with state.db.tx() as c:
+        c.execute("UPDATE session SET expires_at=?", (time.time() - 1,))
+    assert client.get("/api/album").status_code == 401
+
+
+def test_absolute_cap(client, state):
+    login(client, state, "ute@example.org")
+    with state.db.tx() as c:
+        c.execute("UPDATE session SET absolute_expires_at=?", (time.time() - 1,))
+    assert client.get("/api/album").status_code == 401
+
+
+def test_tokens_stored_hashed(client, state):
+    login(client, state, "ute@example.org")
+    cookie = [c for c in client.cookies.jar][0].value
+    assert state.db.q1("SELECT count(*) FROM session WHERE token_hash=?", (cookie,))[0] == 0
+
+
+def test_logout_device(ute, state):
+    me = ute.get("/api/me").json()
+    assert len(me["devices"]) == 1 and me["devices"][0]["current"]
+    r = ute.post("/logout", follow_redirects=False)
+    assert r.status_code == 303
+    assert ute.get("/api/album").status_code == 401

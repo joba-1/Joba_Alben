@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+data-dev/
+dev.yaml
+*.egg-info/
+.pytest_cache/
+test-results/

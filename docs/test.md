@@ -1,0 +1,83 @@
+# Fotoalbum — test plan
+
+Frameworks: **pytest** (unit and integration via FastAPI `TestClient` and its WebSocket
+client) and **Playwright** (headless Chromium and WebKit, with phone and desktop viewports).
+
+## Unit (before every commit)
+
+**Auth**
+- Code generation and hashing, expiry, attempt counter, one live code per email.
+- Allowlist matching (case-insensitive, exact match otherwise).
+- Rate limiter windows.
+- Session sliding: renew at most hourly, idle expiry, absolute cap, the ephemeral 12 h limit.
+
+**Arrangement ops**
+- Apply and inverse round-trips.
+- Dense positions after every op.
+- Refusing to remove a non-empty page.
+- Undo refused after a concurrent move.
+- Rollback to rev R equals the state at R.
+
+**Text versions**
+- 409 on a stale parent.
+- Restore creates a new version.
+
+**Import**
+- Hashing and dedupe.
+- EXIF and XMP extraction (fixtures: HEIC with PhotoSync XMP, JPEG without metadata, a rotated
+  photo).
+- Derivatives contain **no** EXIF or GPS.
+
+## Integration / security (every minor release)
+
+These cover spec-auth R4, R5, R6 and R11, with a test each:
+- Every `/m/`, `/dl/` and `/ws` request without a session returns 401/403, including valid
+  content hashes.
+- POST with a wrong or missing `Origin`, or without the CSRF token, gets 403. A WebSocket
+  handshake with a foreign `Origin` is rejected.
+- `X-Forwarded-For` and `X-Forwarded-Proto` from an untrusted peer are ignored.
+- Description, chat and page title with `<script>`/`onerror` payloads render inert. The CSP
+  header is present.
+- The code request response is identical for invited and unknown emails, in both body and
+  timing (within tolerance).
+- Removing an email from the config revokes its live session on the next request and closes
+  its WebSocket.
+- Feedback is stored and the mail is handed to SMTP (mock SMTP server).
+
+## E2E (every minor release, Playwright)
+
+- Login with the code from the mock mailbox; "stay logged in" unticked → logged out after the
+  context restarts.
+- Phone viewport: swipe pages, open a photo, swipe to the next photo across a page boundary,
+  enter and leave full view.
+- Desktop viewport: the spread shows two pages; keyboard navigation.
+- Arrange mode: drag within a page, drag to the page strip, "Move to page…" menu; a second
+  browser context sees the change live; undo.
+- Live: the presenter navigates and two watchers follow. A watcher looks around and comes back
+  with ⟲. Chat arrives and appears later as a photo comment. Presenter disconnect → handover.
+
+## Performance check (manual, before each release)
+
+- On a throttled connection (Playwright, 1 Mbit/s): the first album page is usable in < 3 s,
+  and the transfer size of a photo change is below 300 KB on a phone viewport.
+- Restore test of the backup (see admin.md), monthly via a systemd timer.
+
+## Uploads (added in 0.2)
+
+**Unit**
+- Offset handling: a wrong offset gives 409 with the correct offset.
+- Reservation against `max_photos`, including concurrent creates.
+- SHA mismatch at complete, which must be rejected.
+- Rejecting non-images (a renamed `.exe`, an SVG, a decompression bomb).
+- GPS stripping removes every GPS and location tag (checked with exiftool on the stored file)
+  when the policy is `remove`.
+
+**Integration**
+- PhotoSync stub. The worker re-reads the sidecar and creates AI text versions, and a
+  human-edited field keeps its human text.
+
+**E2E**
+- Drop a folder (Playwright `setInputFiles` with a directory).
+- Pause, continue, abort and retry.
+- Network cut mid-file, then resume.
+- Reload the page and drop the same files again; the upload continues from the stored offset.

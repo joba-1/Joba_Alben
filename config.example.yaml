@@ -1,0 +1,64 @@
+# Fotoalbum instance configuration (one file per album/group).
+# Installed as /etc/fotoalbum/<instance>.yaml; the instance name selects the
+# systemd unit fotoalbum@<instance> and the data directory. See docs/spec.md §4.
+
+instance:
+  name: summer-2024                 # [a-z0-9-], also used in cookie name and paths
+  title: "Summer Group – Lake Garda 2024"
+  blurb: "Ostern 2024 in der Lake Garda und an der the lake shore"   # shown in the public /album/ directory
+  visibility: public                 # public: listed in /album/ + "request access" form; private: neither
+  context: >-                        # background for PhotoSync descriptions of uploads
+    Scanned slides from an Easter trip (1–12 April 2024) to Lake Garda and the the lake shore
+    by a group of young people from the home region who called themselves "the group".
+
+server:
+  host: 127.0.0.1                    # never expose the backend directly (spec-auth R6)
+  port: 8127                         # port plan N=27
+  root_path: /album/summer-2024     # URL prefix behind Apache; "" for local development
+  public_origin: https://album.example.org   # exact Origin browsers send (CSRF/WebSocket check)
+  trusted_proxies: [127.0.0.1]       # X-Forwarded-For is only believed from these peers
+  cookie_secure: true                # false only for plain-http local development
+
+data:
+  dir: /var/lib/fotoalbum/summer-2024
+
+admin:                               # owner: gets feedback and access requests, may roll back
+  email: owner@example.org
+  name: Alex
+
+users:                               # allowlist: only these can log in. Re-read on change;
+  - { email: ute@example.org, name: Ute }   # removing an entry logs that person out everywhere.
+
+auth:
+  code_ttl_min: 10
+  code_attempts: 5
+  session_idle_days: 30              # "stay logged in": sliding window
+  session_absolute_days: 365         # hard cap even with daily use
+  ephemeral_idle_hours: 12           # "don't stay logged in"
+
+upload:
+  max_photos: 400
+  max_file_mb: 60
+  chunk_mb: 2
+  default_location: remove           # pre-selected choice in the upload dialog: keep | remove
+
+photosync:
+  enabled: false
+  cmd: /usr/local/bin/photo-sync
+  config: /etc/fotoalbum/summer-2024.photo-sync.yaml
+
+mail:
+  backend: smtp                      # smtp | log (log: development, codes only in the log)
+  smtp_host: localhost
+  smtp_port: 25
+  from: "Fotoalbum <owner@example.org>"
+
+images:                              # long edge in px; quality for AVIF (WebP gets +20)
+  thumb: 480
+  display: 1600
+  large: 2560
+  quality: 55
+
+ui:
+  default_lang: de
+  photos_per_new_page: 4
