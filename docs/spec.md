@@ -191,5 +191,6 @@ ui:        { default_lang: de, photos_per_new_page: 4 }
 | 0.1 ✔ | Seed import, album/photo/full views, auth, downloads, text versions, arrangement with undo, feedback, access requests. |
 | 0.2 ✔ | Uploads (resumable) with the PhotoSync pipeline and location choice. |
 | 0.3 ✔ | Live shows, chat, photo comments. Deployment files (`install.sh`, units, Apache location). |
-| 0.3.x | Go-live on the server: real allowlist, Apache reload, wiki page, GitHub repo. |
+| 0.3.x–0.4.x ✔ | Go-live on the server and fixes from the owner's review: full view, dialogs, gmail aliases, presenter as device, album description, describe style, German translation. |
+| 1.0.0 ✔ | First release (2026-12-09): version, author and repository link in the footer of the public `/album/` page. |
 | 0.4 | Polish: admin web UI (trash, rollback, devices), auto re-translation of edited texts, E2E suite complete. |

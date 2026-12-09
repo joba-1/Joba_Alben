@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import __author__, __url__, __version__
 from .config import Config
 from .db import Database
 
@@ -183,10 +184,13 @@ main{{max-width:40rem;margin:0 auto;padding:2rem 1rem}}h1{{font-weight:600}}
 ul{{list-style:none;padding:0}}li a{{display:block;padding:1rem 1.2rem;margin:.6rem 0;background:#fffdf8;
 border-radius:10px;box-shadow:0 1px 4px #0002;text-decoration:none;color:inherit}}
 li a span{{display:block;color:#666;font-size:.9rem}}p{{color:#666}}
-@media (prefers-color-scheme:dark){{body{{background:#1d1c1a;color:#eee}}li a{{background:#2a2926}}li a span,p{{color:#aaa}}}}
+@media (prefers-color-scheme:dark){{body{{background:#1d1c1a;color:#eee}}li a{{background:#2a2926}}li a span,p,footer{{color:#aaa}}}}
 </style></head><body><main><h1>Fotoalben</h1>
 <p>Private Alben – zum Ansehen ist eine Einladung nötig. Wer dazugehört, kann im Album Zugang anfragen.</p>
-<ul>{items}</ul></main></body></html>
+<ul>{items}</ul>
+<footer>Fotoalbum {html.escape(__version__)} · {html.escape(__author__)} ·
+<a href="{html.escape(__url__)}" rel="noopener">{html.escape(__url__.removeprefix("https://"))}</a></footer>
+</main></body></html>
 """
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
