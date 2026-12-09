@@ -1,0 +1,6 @@
+[Unit]
+Description=Joba_Alben %i backup (db dump + library rsync to the NAS)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/joba-alben/deploy/backup.sh %i

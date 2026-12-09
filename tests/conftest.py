@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from fotoalbum.config import Config
-from fotoalbum.db import Database
-from fotoalbum.importer import import_folder
-from fotoalbum.web import AppState, create_app
+from joba_alben.config import Config
+from joba_alben.db import Database
+from joba_alben.importer import import_folder
+from joba_alben.web import AppState, create_app
 
 ORIGIN = "http://testserver"
 SIDECAR = """## File

@@ -1,0 +1,9 @@
+# regenerate the public /album/ index whenever an instance config changes
+[Unit]
+Description=Watch /etc/joba-alben for the /album/ directory page
+
+[Path]
+PathChanged=/etc/joba-alben
+
+[Install]
+WantedBy=multi-user.target

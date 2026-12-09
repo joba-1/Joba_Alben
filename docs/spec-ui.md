@@ -1,4 +1,4 @@
-# Fotoalbum — user interface
+# Joba_Alben — user interface
 
 Design goals: **obvious without explanation**, calm and photo-first, and works with a thumb on
 a phone just as well as with a mouse on a wide screen.

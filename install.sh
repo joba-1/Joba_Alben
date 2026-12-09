@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Fotoalbum: install / update one instance (docs/admin.md). Idempotent.
+# Joba_Alben: install / update one album instance (docs/admin.md). Idempotent.
 #
 #   sudo ./install.sh <instance> [port]      e.g. sudo ./install.sh summer-2024 8127
 #
-# Installs code + uv venv to /usr/local/lib/fotoalbum (shared by all instances),
-# the service user `fotoalbum`, /etc/fotoalbum/<instance>.yaml (from the example,
-# only if missing), the generated PhotoSync config, data dir, systemd units, the
+# Installs code + uv venv to /usr/local/lib/joba-alben (shared by all instances),
+# the service user `joba-alben`, /etc/joba-alben/<instance>.yaml (created from the example on
+# the first run, which then stops so you can edit it), the generated PhotoSync config, data dir, systemd units, the
 # Apache location file and the /album/ directory page. Apache is not reloaded
 # automatically (a reload may disturb other sites on the same server).
 #
-# Site-specific paths come from /etc/fotoalbum/install.env (optional, KEY=value):
+# Site-specific paths come from /etc/joba-alben/install.env (optional, KEY=value):
 #   APACHE_CONF_DIR   where Apache includes extra config  (default: none -> files are only
-#                     written to /etc/fotoalbum/apache/ for you to include)
+#                     written to /etc/joba-alben/apache/ for you to include)
 #   DOCROOT           web root for the /album/ directory page  (default /srv/www/htdocs)
-#   BACKUP_DIR        backup target, one subdirectory per instance  (default /var/backups/fotoalbum)
+#   BACKUP_DIR        backup target, one subdirectory per instance  (default /var/backups/joba-alben)
 #   PHOTOSYNC_CONFIG  PhotoSync's system config   (default /etc/photo-sync/config.yaml)
 #   PHOTOSYNC_STATE   PhotoSync service home with the face models (default /var/lib/photo-sync)
 set -euo pipefail
-[ -f /etc/fotoalbum/install.env ] && . /etc/fotoalbum/install.env
+[ -f /etc/joba-alben/install.env ] && . /etc/joba-alben/install.env
 APACHE_CONF_DIR=${APACHE_CONF_DIR:-}
 DOCROOT=${DOCROOT:-/srv/www/htdocs}
 PHOTOSYNC_CONFIG=${PHOTOSYNC_CONFIG:-/etc/photo-sync/config.yaml}
@@ -26,10 +26,10 @@ PHOTOSYNC_STATE=${PHOTOSYNC_STATE:-/var/lib/photo-sync}
 INST=${1:?usage: sudo ./install.sh <instance> [port]}
 PORT=${2:-8127}
 [[ $INST =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || { echo "bad instance name" >&2; exit 1; }
-PREFIX=/usr/local/lib/fotoalbum
-ETC=/etc/fotoalbum
-STATE=/var/lib/fotoalbum
-APP_USER=fotoalbum
+PREFIX=/usr/local/lib/joba-alben
+ETC=/etc/joba-alben
+STATE=/var/lib/joba-alben
+APP_USER=joba-alben
 SRC=$(cd "$(dirname "$0")" && pwd)
 log() { printf '\033[1;33m[install]\033[0m %s\n' "$*" >&2; }
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo $0)" >&2; exit 1; }
@@ -44,7 +44,7 @@ install -d -m 755 $ETC
 log "2) code -> $PREFIX"
 install -d $PREFIX
 rsync -a --delete --exclude .venv/ --exclude .git/ --exclude __pycache__/ --exclude 'data*/' \
-      --exclude dev.yaml --exclude '*.local.yaml' --exclude tests/ --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
+      --exclude dev.yaml --exclude tests/ --exclude .pytest_cache/ --exclude '*.egg-info/' "$SRC/" "$PREFIX/"
 rm -rf "$PREFIX/tests"          # development only (excluded above, so --delete keeps old copies)
 chown -R root:root $PREFIX
 
@@ -58,25 +58,23 @@ fi
 UV_PYTHON_INSTALL_DIR=$UVPY UV_NO_CONFIG=1 uv pip install --quiet --python "$PREFIX/.venv/bin/python" "$PREFIX"
 rm -rf "$PREFIX/build" "$PREFIX"/*.egg-info   # build leftovers of the non-editable install
 if command -v semanage >/dev/null; then   # SELinux: label the venv binaries so the service does not run as init_t
-    semanage fcontext -a -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?" 2>/dev/null ||
-        semanage fcontext -m -t bin_t "/usr/lib/fotoalbum/\.venv/bin(/.*)?"
+    semanage fcontext -a -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?" 2>/dev/null ||
+        semanage fcontext -m -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?"
     restorecon -R "$PREFIX/.venv/bin" "$UVPY" || true
 fi
 
 log "4) config $ETC/$INST.yaml"
-if [ ! -f "$ETC/$INST.yaml" ] && [ -f "$SRC/$INST.local.yaml" ]; then
-    install -m 640 -g $APP_USER "$SRC/$INST.local.yaml" "$ETC/$INST.yaml"   # prepared, gitignored config
-    log "   installed from $INST.local.yaml"
-elif [ ! -f "$ETC/$INST.yaml" ]; then
-    sed -e "s/summer-2024/$INST/g" -e "s/port: 8127/port: $PORT/" \
-        "$SRC/config.example.yaml" > "$ETC/$INST.yaml"
+if [ ! -f "$ETC/$INST.yaml" ]; then
+    sed -e "s/summer-2024/$INST/g" -e "s/port: 8127/port: $PORT/" "$SRC/config.example.yaml" > "$ETC/$INST.yaml"
     chmod 640 "$ETC/$INST.yaml"; chgrp $APP_USER "$ETC/$INST.yaml"
-    log "   created - edit admin, users, mail.from before starting!"
+    log "   created $ETC/$INST.yaml from the example."
+    log "   Edit it (title, visibility, admin, users, mail.from, public_origin), then run this again."
+    exit 0
 fi
 
 log "5) PhotoSync access (models, faces DB, geocode cache)"
 if [ -f "$PHOTOSYNC_CONFIG" ]; then
-    "$PREFIX/.venv/bin/fotoalbum" --config "$ETC/$INST.yaml" photosync-config --base "$PHOTOSYNC_CONFIG" --out "$ETC/$INST.photo-sync.yaml"
+    "$PREFIX/.venv/bin/joba-alben" --config "$ETC/$INST.yaml" photosync-config --base "$PHOTOSYNC_CONFIG" --out "$ETC/$INST.photo-sync.yaml"
     [ -d $STATE/.insightface ] || { [ -d "$PHOTOSYNC_STATE/.insightface" ] && rsync -a "$PHOTOSYNC_STATE/.insightface" $STATE/; }
     chown -R $APP_USER:$APP_USER $STATE/.insightface 2>/dev/null || true
     mapfile -t DIRS < <("$PREFIX/.venv/bin/python" - "$ETC/$INST.photo-sync.yaml" <<'PY'
@@ -89,7 +87,7 @@ for p in {Path(c.get("faces", {}).get("db", "")).parent, Path(c.get("photon", {}
 PY
 )
     {
-        echo "# written by fotoalbum install.sh: PhotoSync's shared state"
+        echo "# written by joba-alben install.sh: PhotoSync's shared state"
         echo "[Service]"
         for d in "${DIRS[@]}"; do
             owner=$(stat -c %U "$d")
@@ -103,30 +101,30 @@ PY
             echo "ReadWritePaths=$d"
             log "   rw $d"
         done
-    } > /tmp/fotoalbum-paths.conf
-    install -d /etc/systemd/system/fotoalbum@.service.d
-    install -m 644 /tmp/fotoalbum-paths.conf /etc/systemd/system/fotoalbum@.service.d/paths.conf
-    rm -f /tmp/fotoalbum-paths.conf
+    } > /tmp/joba-alben-paths.conf
+    install -d /etc/systemd/system/joba-alben@.service.d
+    install -m 644 /tmp/joba-alben-paths.conf /etc/systemd/system/joba-alben@.service.d/paths.conf
+    rm -f /tmp/joba-alben-paths.conf
 else
     log "   no $PHOTOSYNC_CONFIG - uploads get no AI descriptions (photosync.enabled: false)"
 fi
 
 log "6) systemd units"
-for u in fotoalbum@.service fotoalbum-backup@.service fotoalbum-backup@.timer fotoalbum-directory.path fotoalbum-directory.service; do
+for u in joba-alben@.service joba-alben-backup@.service joba-alben-backup@.timer joba-alben-directory.path joba-alben-directory.service; do
     install -m 644 "$SRC/deploy/$u" /etc/systemd/system/$u
 done
 systemctl daemon-reload
-systemctl enable --now fotoalbum-directory.path "fotoalbum-backup@$INST.timer"
-systemctl enable "fotoalbum@$INST.service"
-systemctl restart "fotoalbum@$INST.service"
+systemctl enable --now joba-alben-directory.path "joba-alben-backup@$INST.timer"
+systemctl enable "joba-alben@$INST.service"
+systemctl restart "joba-alben@$INST.service"
 
 log "7) Apache config + /album/ directory page (reload Apache yourself)"
 OUT=${APACHE_CONF_DIR:-$ETC/apache}
 install -d "$OUT"
-sed -e "s/@INSTANCE@/$INST/g" -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-location.conf.in" > "$OUT/fotoalbum-$INST.conf"
-sed -e "s|@DOCROOT@|$DOCROOT|g" "$SRC/deploy/apache-directory.conf" > "$OUT/fotoalbum-directory.conf"
+sed -e "s/@INSTANCE@/$INST/g" -e "s/@PORT@/$PORT/g" "$SRC/deploy/apache-location.conf.in" > "$OUT/joba-alben-$INST.conf"
+sed -e "s|@DOCROOT@|$DOCROOT|g" "$SRC/deploy/apache-directory.conf" > "$OUT/joba-alben-directory.conf"
 install -d -m 755 "$DOCROOT/album"
-systemctl start fotoalbum-directory.service
+systemctl start joba-alben-directory.service
 if [ -n "$APACHE_CONF_DIR" ]; then
     apachectl configtest && log "   apache config OK - activate with: sudo systemctl reload apache2"
 else
@@ -134,4 +132,4 @@ else
 fi
 
 sleep 2
-curl -sf "http://127.0.0.1:$PORT/healthz" && echo && log "fotoalbum@$INST is up"
+curl -sf "http://127.0.0.1:$PORT/healthz" && echo && log "joba-alben@$INST is up"

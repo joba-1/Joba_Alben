@@ -1,4 +1,4 @@
-# Fotoalbum — uploads and processing
+# Joba_Alben — uploads and processing
 
 ## 1. Client side
 
@@ -89,7 +89,7 @@ e.g. a re-export, has a different hash and is accepted.
 ## 4. PhotoSync run (worker)
 
 ```
-photo-sync --config /etc/fotoalbum/<instance>.photo-sync.yaml \
+photo-sync --config /etc/joba-alben/<instance>.photo-sync.yaml \
            --geocode --detect-faces --describe-missing --translate
 ```
 
@@ -107,12 +107,12 @@ photo-sync --config /etc/fotoalbum/<instance>.photo-sync.yaml \
   edited in the meantime is *not* overwritten: the AI text is then stored as an older version,
   so the human edit wins. Clients receive `text.changed`.
 - **Failures** (Ollama down, timeout): the photo keeps its stub, and the job is retried with
-  backoff, at most 3 times. After that the admin is notified, and `fotoalbum reprocess` runs it
+  backoff, at most 3 times. After that the admin is notified, and `joba-alben reprocess` runs it
   manually.
-- **Permissions.** The service user `fotoalbum` needs read/write access to the shared faces DB
+- **Permissions.** The service user `joba-alben` needs read/write access to the shared faces DB
   and geocode cache, by ACL, the same way PhotoSync's own service user gets it. Unknown faces
   become `person_NNN` clusters in the shared DB. The owner can name them with
-  `photo-sync --label`, and the next fotoalbum reprocess picks up the names.
+  `photo-sync --label`, and the next `joba-alben reprocess` picks up the names.
 
 ## 5. Location afterwards (per-photo override, uploader or admin only)
 

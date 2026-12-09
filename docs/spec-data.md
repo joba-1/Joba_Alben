@@ -1,4 +1,4 @@
-# Fotoalbum — data model
+# Joba_Alben — data model
 
 One SQLite file per instance (WAL mode, `foreign_keys=ON`). Migrations are numbered and run at
 startup. An instance holds exactly one album, so there is no album table: album properties

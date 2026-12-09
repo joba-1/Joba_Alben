@@ -1,4 +1,4 @@
-# Fotoalbum — Kurzanleitung / quick guide
+# Joba_Alben — Kurzanleitung / quick guide
 
 ## Deutsch
 

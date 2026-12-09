@@ -18,7 +18,7 @@ def test_media_allowlisted_variants_only(ute, state):
     sha = state.db.q1("SELECT sha256 FROM photo LIMIT 1")[0]
     r = ute.get(f"/m/{sha}/thumb.webp")
     assert r.status_code == 200 and r.headers["cache-control"].startswith("private")
-    assert ute.get(f"/m/{sha}/../../fotoalbum.sqlite3").status_code == 404
+    assert ute.get(f"/m/{sha}/../../joba-alben.sqlite3").status_code == 404
     assert ute.get(f"/m/{sha}/original.webp").status_code == 404
     assert ute.get("/m/" + "0" * 64 + "/thumb.webp").status_code == 404
 
@@ -89,7 +89,7 @@ def test_stored_text_is_not_html(ute, state):
 
 
 def test_boot_json_cannot_break_out(cfg, state):
-    from fotoalbum.web import create_app
+    from joba_alben.web import create_app
     cfg.raw["instance"]["title"] = "</script><script>alert(1)</script>"
     c = TestClient(create_app(cfg, state), base_url=ORIGIN)
     from conftest import login
@@ -124,7 +124,7 @@ def test_access_request_bot_traps(client, state):
 
 
 def test_private_album_has_no_request_form(cfg, state):
-    from fotoalbum.web import create_app
+    from joba_alben.web import create_app
     cfg.raw["instance"]["visibility"] = "private"
     c = TestClient(create_app(cfg, state), base_url=ORIGIN)
     assert c.get("/request-access").status_code == 404

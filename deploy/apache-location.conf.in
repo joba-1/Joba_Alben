@@ -1,7 +1,7 @@
-# Fotoalbum instance "@INSTANCE@" — /album/@INSTANCE@/ -> 127.0.0.1:@PORT@
+# Joba_Alben instance "@INSTANCE@" — /album/@INSTANCE@/ -> 127.0.0.1:@PORT@
 #
 # Must NOT be behind a single-sign-on / auth proxy: the app authenticates its guests itself
-# (email code + device cookie, see docs/spec-auth.md in the fotoalbum repo).
+# (email code + device cookie, see docs/spec-auth.md in the Joba_Alben repo).
 # Apache >= 2.4.47: upgrade=websocket proxies the live-show WebSocket.
 RedirectMatch permanent ^/album/@INSTANCE@$ /album/@INSTANCE@/
 ProxyPass        /album/@INSTANCE@/ http://127.0.0.1:@PORT@/ upgrade=websocket timeout=3600

@@ -1,6 +1,6 @@
-# Fotoalbum instance configuration (one file per album/group).
-# Installed as /etc/fotoalbum/<instance>.yaml; the instance name selects the
-# systemd unit fotoalbum@<instance> and the data directory. See docs/spec.md §4.
+# Joba_Alben instance configuration (one file per album/group).
+# Installed as /etc/joba-alben/<instance>.yaml; the instance name selects the
+# systemd unit joba-alben@<instance> and the data directory. See docs/spec.md §4.
 
 instance:
   name: summer-2024                  # [a-z0-9-], also used in cookie name and paths
@@ -20,7 +20,7 @@ server:
   cookie_secure: true                # false only for plain-http local development
 
 data:
-  dir: /var/lib/fotoalbum/summer-2024
+  dir: /var/lib/joba-alben/summer-2024
 
 admin:                               # owner: gets feedback and access requests, may roll back
   email: owner@example.org
@@ -48,14 +48,14 @@ photosync:                           # AI titles/descriptions, faces, places for
   # Call its python directly, not a wrapper that would force its own config or user.
   cmd: /usr/local/lib/photo-sync/.venv/bin/python /usr/local/lib/photo-sync/photo_sync.py
   cwd: /usr/local/lib/photo-sync
-  config: /etc/fotoalbum/summer-2024.photo-sync.yaml   # generate: fotoalbum --instance summer-2024 photosync-config
+  config: /etc/joba-alben/summer-2024.photo-sync.yaml   # generate: joba-alben --instance summer-2024 photosync-config
   describe_instructions: ""            # optional album style for the AI texts, e.g. 'personal, first names only, no scan remarks'
 
 mail:
   backend: smtp                      # smtp | log (log: development, codes only in the log)
   smtp_host: localhost
   smtp_port: 25
-  from: "Fotoalbum <owner@example.org>"
+  from: "Fotoalbum Summer 2024 <owner@example.org>"
 
 images:                              # long edge in px; quality for AVIF (WebP gets +20)
   thumb: 480

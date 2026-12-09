@@ -1,0 +1,27 @@
+# Joba_Alben instance %i  (config /etc/joba-alben/%i.yaml, data /var/lib/joba-alben/%i)
+[Unit]
+Description=Joba_Alben album %i
+After=network-online.target postfix.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=joba-alben
+Group=joba-alben
+Environment=HOME=/var/lib/joba-alben
+ExecStart=/usr/local/lib/joba-alben/.venv/bin/joba-alben --instance %i serve
+Restart=on-failure
+RestartSec=5
+# hardening; PhotoSync (subprocess) needs the GPU and the shared faces DB (see paths.conf drop-in)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/joba-alben
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+SupplementaryGroups=video render
+
+[Install]
+WantedBy=multi-user.target

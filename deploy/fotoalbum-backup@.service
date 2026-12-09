@@ -1,6 +1,0 @@
-[Unit]
-Description=Fotoalbum %i backup (db dump + library rsync to the NAS)
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/lib/fotoalbum/deploy/backup.sh %i

@@ -6,4 +6,8 @@ dev.yaml
 *.egg-info/
 .pytest_cache/
 test-results/
-*.local.yaml
+build/
+
+# safety net: real configs never belong in the repo (they live in /etc/joba-alben)
+/*.yaml
+!/config.example.yaml

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from fotoalbum import album, sidecar
-from fotoalbum.album import OpError
+from joba_alben import album, sidecar
+from joba_alben.album import OpError
 
 
 def layout(db):
@@ -153,8 +153,8 @@ def test_sidecar_parser_year_only():
 def test_import_and_upload_work_without_photosync(cfg, tmp_path):
     """PhotoSync is optional: no sidecars, photosync disabled -> photos import, texts stay empty."""
     from PIL import Image
-    from fotoalbum.db import Database
-    from fotoalbum.importer import import_folder
+    from joba_alben.db import Database
+    from joba_alben.importer import import_folder
     src = tmp_path / "plain"
     src.mkdir()
     exif = Image.Exif()

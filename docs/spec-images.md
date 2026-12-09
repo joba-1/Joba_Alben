@@ -1,4 +1,4 @@
-# Fotoalbum — images: import, derivatives, delivery
+# Joba_Alben — images: import, derivatives, delivery
 
 ## 1. Bandwidth budget (the driving constraint)
 
@@ -21,7 +21,7 @@ to browsers without AVIF support via `<picture>`.
 ## 2. Seed import (admin CLI)
 
 ```
-fotoalbum --instance summer-2024 import /path/to/photos [--per-page 4]
+joba-alben --instance summer-2024 import /path/to/photos [--per-page 4]
 ```
 
 Member uploads take the path described in [spec-upload.md](spec-upload.md). The seed import is
@@ -38,7 +38,7 @@ the admin's bulk path for photos that **already have PhotoSync sidecars**:
 5. **Place the photos.** They are sorted by date taken and then by file name, and chunked into
    pages of `per_page`.
 
-`fotoalbum derive [--force]` regenerates derivatives after a change to sizes or quality.
+`joba-alben derive [--force]` regenerates derivatives after a change to sizes or quality.
 
 ## 3. Delivery
 

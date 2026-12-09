@@ -1,6 +1,6 @@
-from fotoalbum import album
-from fotoalbum.redescribe import strip_texts
-from fotoalbum.upload import album_context
+from joba_alben import album
+from joba_alben.redescribe import strip_texts
+from joba_alben.upload import album_context
 
 
 def test_album_description_versions_and_api(ute, state):
@@ -41,8 +41,8 @@ def test_strip_texts_translate_only_keeps_english():
 
 
 def test_directory_page_lists_public_albums_with_version_footer(tmp_path):
-    from fotoalbum import __url__, __version__
-    from fotoalbum.cli import main
+    from joba_alben import __url__, __version__
+    from joba_alben.cli import main
     (tmp_path / "pub.yaml").write_text("instance: {name: pub, title: 'Öffentlich <b>', visibility: public}\n"
                                        "server: {root_path: /album/pub}\n", encoding="utf-8")
     (tmp_path / "priv.yaml").write_text("instance: {name: priv, title: Geheim, visibility: private}\n"
@@ -51,4 +51,4 @@ def test_directory_page_lists_public_albums_with_version_footer(tmp_path):
     main(["directory", "--config-dir", str(tmp_path), "--out", str(out)])
     page = out.read_text(encoding="utf-8")
     assert "/album/pub/" in page and "Öffentlich &lt;b&gt;" in page and "Geheim" not in page
-    assert f"Fotoalbum {__version__}" in page and __url__ in page
+    assert f"Joba_Alben {__version__}" in page and __url__ in page

@@ -1,4 +1,4 @@
-# Fotoalbum
+# Joba_Alben
 
 A private photo album for one group of people (a family, friends, a trip), shared over the web
 and made for phones as well as wide screens.
@@ -22,7 +22,7 @@ One instance serves one album. More albums run as more instances of the same cod
 
 ## Optional: AI descriptions with PhotoSync
 
-Fotoalbum works on its own. Titles and descriptions are then written by the members.
+Joba_Alben works on its own. Titles and descriptions are then written by the members.
 
 It can additionally run an external photo pipeline that writes Markdown-like `.txt` sidecars next
 to each photo, with title and description (en/de), people, place and context. The author's own
@@ -33,7 +33,7 @@ too; the format is described in [docs/spec-data.md](docs/spec-data.md) §4 and t
 
 Without such a tool:
 - uploads become visible right away, without AI texts,
-- the seed import (`fotoalbum import <folder>`) takes the date from EXIF,
+- the seed import (`joba-alben import <folder>`) takes the date from EXIF,
 - everything else is unaffected.
 
 ## Quick start (development)
@@ -42,8 +42,8 @@ Without such a tool:
 uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'   # add ,e2e for the browser tests
 cp config.example.yaml dev.yaml       # set data.dir, admin.email, users, server.public_origin,
                                       # cookie_secure: false and mail.backend: log
-.venv/bin/fotoalbum --config dev.yaml import /path/to/photos
-.venv/bin/fotoalbum --config dev.yaml serve --mount   # http://127.0.0.1:8127/album/<instance>/
+.venv/bin/joba-alben --config dev.yaml import /path/to/photos
+.venv/bin/joba-alben --config dev.yaml serve --mount   # http://127.0.0.1:8127/album/<instance>/
 .venv/bin/python -m pytest -q
 ```
 
@@ -58,7 +58,9 @@ only the runtime dependencies (no test or development tools):
 sudo ./install.sh <instance> <port>
 ```
 
-Site-specific paths go into `/etc/fotoalbum/install.env`. See [docs/admin.md](docs/admin.md).
+The first run creates `/etc/joba-alben/<album>.yaml` from the example and stops; edit it and
+run the installer again. `joba-alben --instance <album> invite` then mails the members their
+invitation. Site-specific paths go into `/etc/joba-alben/install.env`. See [docs/admin.md](docs/admin.md).
 
 ## Documentation
 
@@ -71,10 +73,10 @@ Site-specific paths go into `/etc/fotoalbum/install.env`. See [docs/admin.md](do
 
 ## License
 
-Copyright (C) 2026 Joachim Banzhaf. Fotoalbum is free software under the
+Copyright (C) 2026 Joachim Banzhaf. Joba_Alben is free software under the
 [GNU General Public License v3.0 or later](LICENSE): you may use, change and pass it on, and
 whoever passes on a changed version must publish its source under the same license.
 
 Bundled and used third-party code keeps its own license (all GPL-compatible):
 Vendored front-end libraries: [SortableJS](https://github.com/SortableJS/Sortable) and
-[PhotoSwipe](https://photoswipe.com) (MIT, licenses in `fotoalbum/static/vendor/`).
+[PhotoSwipe](https://photoswipe.com) (MIT, licenses in `joba_alben/static/vendor/`).

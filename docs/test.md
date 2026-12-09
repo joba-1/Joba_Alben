@@ -1,4 +1,4 @@
-# Fotoalbum — test plan
+# Joba_Alben — test plan
 
 Frameworks: **pytest** (unit and integration via FastAPI `TestClient` and its WebSocket
 client) and **Playwright** (headless Chromium and WebKit, with phone and desktop viewports).
@@ -86,7 +86,7 @@ These cover spec-auth R4, R5, R6 and R11, with a test each:
 
 ```bash
 .venv/bin/python -m pytest -q                       # unit + integration (54 tests, ~25 s)
-.venv/bin/fotoalbum --config dev.yaml serve --mount # dev server with mail backend "log"
+.venv/bin/joba-alben --config dev.yaml serve --mount # dev server with mail backend "log"
 export ADMIN_EMAIL=<admin.email of dev.yaml>   # presenter/second browser in the E2E scripts
 export PW_CHROMIUM=<path to a Chromium headless shell>   # optional; default: Playwright's own browser
 B=http://127.0.0.1:<dev port>/album/<instance>; LOG=<server log>; OUT=<screenshot dir>

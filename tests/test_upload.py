@@ -7,7 +7,7 @@ import subprocess
 import pytest
 from PIL import Image
 
-from fotoalbum.worker import Worker
+from joba_alben.worker import Worker
 
 
 def jpeg_bytes(color=(10, 200, 30), gps=False) -> bytes:
