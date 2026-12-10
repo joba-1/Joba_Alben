@@ -111,3 +111,6 @@ confirmation says "Thanks, <admin> gets this by email" (the admin name comes fro
 - Safe-area insets are respected (notches), and landscape mode on phones is supported.
 - Every screen gets a logo/favicon `logo.svg`, a unique project icon: an open album with a
   photo corner.
+- For "Add to Home Screen" (Safari on iOS/iPadOS) every screen also links `apple-touch-icon.png`:
+  the logo at 180×180 px on an opaque `#3d405b` square (iOS shows transparency as black and
+  rounds the corners itself), rendered from `logo.svg` with `rsvg-convert`.
