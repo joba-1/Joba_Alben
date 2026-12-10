@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 
@@ -371,3 +372,83 @@ def append_photos_to_pages(c: sqlite3.Connection, photo_ids: list[int], per_page
             c.execute("UPDATE photo SET page_id=?, position=? WHERE id=?", (pg, j, pid))
     rev = int(c.execute("SELECT value FROM meta WHERE key='album_rev'").fetchone()[0]) + 1
     c.execute("UPDATE meta SET value=? WHERE key='album_rev'", (str(rev),))
+
+
+# ---------------------------------------------------------------- regroup (admin CLI)
+GROUP_RADIUS_M = 400
+
+
+def _img_number(name: str) -> int | None:
+    m = re.match(r"(?i)IMG_(\d+)", name or "")
+    return int(m.group(1)) if m else None
+
+
+def regroup_plan(db: Database, per_page: int = 4) -> list[list[int]]:
+    """Pages for all visible photos: in time order, loosely grouped by place.
+
+    - Photos without a date take the date of the photo with the nearest camera number
+      (IMG_5709 sits between IMG_5708 and IMG_5710); others without a date go last.
+    - A group is a run of photos of one day within GROUP_RADIUS_M of the group's first located
+      photo; photos without coordinates stay with their neighbours.
+    - Neighbouring groups of the same day share a page while they fit on it together ("loosely").
+    - A larger group is spread evenly over as few pages as possible (7 photos: 4 + 3).
+    """
+    from .routemap import distance_m
+
+    rows = [dict(r) for r in db.q("SELECT ph.id, ph.orig_name, ph.taken_at, ph.exif_json FROM photo ph"
+                                  " JOIN page pg ON pg.id=ph.page_id WHERE ph.deleted_at IS NULL"
+                                  " ORDER BY pg.position, ph.position")]
+    for r in rows:
+        e = json.loads(r["exif_json"] or "{}")
+        r["ll"] = (float(e["lat"]), float(e["lon"])) if e.get("lat") is not None and e.get("lon") is not None else None
+    numbered = [r for r in rows if r["taken_at"] and _img_number(r["orig_name"]) is not None]
+    for r in rows:
+        n = _img_number(r["orig_name"])
+        if not r["taken_at"] and n is not None and numbered:
+            r["taken_at"] = min(numbered, key=lambda d: abs(_img_number(d["orig_name"]) - n))["taken_at"]
+    rows.sort(key=lambda r: (r["taken_at"] is None, r["taken_at"] or "", _img_number(r["orig_name"]) or 0))
+
+    groups: list[dict] = []
+    for r in rows:
+        day = (r["taken_at"] or "")[:10]
+        g = groups[-1] if groups else None
+        if g and g["day"] == day and (r["ll"] is None or g["ll"] is None
+                                      or distance_m(g["ll"], r["ll"]) <= GROUP_RADIUS_M):
+            g["ids"].append(r["id"])
+            g["ll"] = g["ll"] or r["ll"]
+        else:
+            groups.append({"day": day, "ll": r["ll"], "ids": [r["id"]]})
+
+    pages: list[list[int]] = []
+    shared_day = None   # day of the last page if further small groups may join it
+    for g in groups:
+        ids = g["ids"]
+        if shared_day == g["day"] and len(pages[-1]) + len(ids) <= per_page:
+            pages[-1].extend(ids)
+            continue
+        n = -(-len(ids) // per_page)
+        size, extra = divmod(len(ids), n)
+        at = 0
+        for i in range(n):
+            k = size + (i < extra)
+            pages.append(ids[at:at + k])
+            at += k
+        shared_day = g["day"] if len(pages[-1]) < per_page else None
+    return pages
+
+
+def apply_layout(db: Database, pages: list[list[int]], author: str) -> int:
+    """Put the photos onto pages as planned, through logged ops (rollback-able). Returns the new rev."""
+    current = [r["id"] for r in db.q("SELECT id FROM page ORDER BY position")]
+    while len(current) < len(pages):
+        op = {"op": "page.add", "at_position": len(current)}
+        apply_op(db, op, author)
+        current.append(op["page"])
+    for page_id, ids in zip(current, pages):
+        for i, pid in enumerate(ids):
+            cur = db.q1("SELECT page_id, position FROM photo WHERE id=?", (pid,))
+            if cur["page_id"] != page_id or cur["position"] != i:
+                apply_op(db, {"op": "move", "photo": pid, "to_page": page_id, "to_index": i}, author)
+    for page_id in current[len(pages):]:
+        apply_op(db, {"op": "page.remove", "page": page_id}, author)
+    return db.album_rev()

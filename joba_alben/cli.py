@@ -126,6 +126,25 @@ def cmd_rollback(args) -> None:
     print("new rev", rollback_to(db, args.to_rev, cfg["admin"]["email"] or "admin"))
 
 
+def cmd_regroup(args) -> None:
+    """Re-lay the whole album: time order, loosely grouped by place (album.regroup_plan)."""
+    from .album import apply_layout, regroup_plan
+
+    cfg = _cfg(args)
+    db = Database(cfg.db_path)
+    per = args.per_page or cfg["ui"]["photos_per_new_page"]
+    pages = regroup_plan(db, per)
+    names = {r["id"]: (r["taken_at"] or "?")[:16] for r in db.q("SELECT id, taken_at FROM photo")}
+    for i, ids in enumerate(pages, 1):
+        print(f"page {i:3}: {len(ids)} photo(s)  {names[ids[0]]} .. {names[ids[-1]]}")
+    print(f"{sum(map(len, pages))} photos on {len(pages)} pages")
+    if args.dry_run:
+        return
+    before = db.album_rev()
+    rev = apply_layout(db, pages, cfg["admin"]["email"] or "admin")
+    print(f"done: rev {before} -> {rev}. Undo everything with: rollback --to-rev {before}")
+
+
 def cmd_feedback(args) -> None:
     cfg = _cfg(args)
     db = Database(cfg.db_path)
@@ -260,6 +279,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--to-rev", type=int, default=0)
     p.add_argument("--list", action="store_true")
     p.set_defaults(fn=cmd_rollback)
+    p = sub.add_parser("regroup", help="re-lay all photos: time order, loosely grouped by place")
+    p.add_argument("--per-page", type=int, help="most photos per page (default ui.photos_per_new_page)")
+    p.add_argument("--dry-run", action="store_true", help="only show the planned pages")
+    p.set_defaults(fn=cmd_regroup)
     sub.add_parser("feedback").set_defaults(fn=cmd_feedback)
     p = sub.add_parser("fotoarchiv-config")
     p.add_argument("--base", default="/etc/joba-fotoarchiv/config.yaml")

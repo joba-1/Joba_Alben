@@ -1,6 +1,6 @@
 [project]
 name = "Joba_Alben"
-version = "1.5.0"
+version = "1.6.0"
 description = "Private shared photo album: arrange, describe, upload and present photos together"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
