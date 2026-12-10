@@ -128,11 +128,27 @@ an album without locations simply has no route.
 - **Entry:** "🗺 Route" on the title page (only when at least one photo has a location) and in
   the photo view next to the place. URL `./map`, or `./map/<photo id>` to open the stop of
   that photo.
-- **Stops:** photos sorted by date and time (photos without a date follow in album order).
-  Consecutive photos within 500 m of the current stop are one stop, so a day in one town is
-  one numbered marker, not fifty. A dashed line connects the stops in order.
-- **Popup:** number and place name, date range, up to 8 thumbnails; a thumbnail opens the photo.
-- **Privacy:** photos whose location was removed (at upload or later) are not on the map. The
+- **Order:** photos with a time of day are sorted by it. A photo with only a day, month or year
+  (scans, old photos) or no date stays where the album has it, right after the photo before it:
+  scans all dated "1985-04" keep their film order.
+- **Stops:** consecutive photos within 500 m of the current stop are one stop, so a day in one
+  town is one numbered marker, not fifty. A dashed line connects the stops in order.
+- **Photos without a position** (`joba-alben locate`, admin): a place name without coordinates
+  is looked up with the geocoder. For the rest, the local language model gets the album
+  description (often the itinerary), every photo's title, text and keywords, and the order, with
+  the known places marked, and names each photo's likely place with a confidence; it is
+  geocoded and rejected when it lies more than 300 km off the neighbouring stops. Guesses with
+  high or medium confidence become stops drawn lighter (dashed ring) and labelled "vermutlich";
+  the photo's own place name found for sure counts as a real position. The guesses live in
+  `place_guess` only: never in the photo, its sidecar or its download.
+- **On the way:** photos still without a place appear in the popup of the stop before them
+  ("Danach unterwegs (Ort unbekannt)"), those before the first stop in its popup ("Davor
+  unterwegs"). So every photo of the trip is somewhere on the route.
+- **Popup:** number and place name ("vermutlich" for a guess), date range at the photos' date
+  precision, up to 8 thumbnails per group; a thumbnail opens the photo.
+- **Privacy:** photos whose location was removed (at upload or later) are not on the map, not
+  even "on the way" (their place between two stops would give it away), and `locate` never
+  guesses for them. The
   map is visible only to those who see the photos: members and guests (looking only).
 - **Tiles through the server:** the browser loads map tiles from `./tiles/z/x/y.png`, never from
   the tile server directly. So members' IP addresses do not reach a third party, the CSP stays

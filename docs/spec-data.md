@@ -37,6 +37,8 @@ guest_link   (id, token_hash UNIQUE, created_by, label, created_at, expires_at, 
               revoked_by, mailed_to)                -- spec-auth §3d
 guest        (id, link_id, name, token_hash UNIQUE, csrf, created_at, last_seen_at, ended_at,
               ip, ua)                               -- chat_msg.author / live identity: 'guest:<id>'
+place_guess  (photo_id PK, lat NULL, lon NULL, place, source, confidence, reason, model,
+              created_at)                           -- `locate`: route only, spec-ui §9
 ```
 
 Placement is stored directly on `photo` (`page_id`, `position`), because a photo appears on

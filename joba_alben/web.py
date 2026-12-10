@@ -532,6 +532,10 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         if not d or (d["deleted"] and not s.user.is_admin):
             raise HTTPException(404)
         d["comments"] = comments_for(pid)
+        if cfg["map"]["enabled"] and d["location_policy"] == "keep" and d["exif"].get("lat") is None:
+            g = st.db.q1("SELECT place, lat, confidence, source FROM place_guess WHERE photo_id=?", (pid,))
+            if g and g["lat"] is not None and g["confidence"] in routemap.SHOWN_CONFIDENCE:
+                d["place_guess"] = {"place": g["place"], "likely": not (g["source"] == "geocode" and g["confidence"] == "high")}
         return d
 
     def comments_for(pid: int) -> list[dict]:

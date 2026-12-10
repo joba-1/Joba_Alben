@@ -96,12 +96,19 @@ export class PhotoView {
       h('a', { class: 'button', href: this.app.u(`/dl/${d.id}`), download: '' }, '⬇ ', t('download'), h('small', { text: ` (${d.ext.toUpperCase()}, ${fmtBytes(d.bytes)})` })),
       d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null,
       mayRemove ? h('button', { class: 'remove', type: 'button', onclick: () => this.remove(d) }, '🗑 ', t('removePhoto')) : null);
+    // every photo whose location was kept is on the route: as a stop or "on the way" (spec-ui §9)
+    const onRoute = boot.map && d.location_policy === 'keep' && this.app.album?.located;
+    const routeLink = (sep = ' · ') => onRoute ? h('a', { class: 'small', href: this.app.u(`/map/${d.id}`), onclick: (e) => { e.preventDefault(); this.app.navigate(`/map/${d.id}`); }, text: sep + '🗺 ' + t('route') }) : null;
+    const guess = d.place_guess;
     const meta = h('div', { class: 'meta' },
       d.taken ? h('div', { class: 'when', text: fmtDate(d.taken, d.taken_precision, lang) }) : null,
       d.location ? h('div', { class: 'where' }, '📍 ', d.location.display || [d.location.name, d.location.city].filter(Boolean).join(', '),
         d.location.likely ? h('small', { class: 'muted', text: ` (${t('likely')})` }) : null,
         d.exif.lat != null ? h('a', { class: 'small', href: `https://www.openstreetmap.org/?mlat=${d.exif.lat}&mlon=${d.exif.lon}#map=14/${d.exif.lat}/${d.exif.lon}`, target: '_blank', rel: 'noopener noreferrer', text: ' ↗ OSM' }) : null,
-        d.exif.lat != null && boot.map ? h('a', { class: 'small', href: this.app.u(`/map/${d.id}`), onclick: (e) => { e.preventDefault(); this.app.navigate(`/map/${d.id}`); }, text: ' · 🗺 ' + t('route') }) : null) : null,
+        routeLink())
+      : guess ? h('div', { class: 'where' }, '📍 ', guess.place,
+        guess.likely ? h('small', { class: 'muted', title: t('likelyHint'), text: ` (${t('likely')})` }) : null, routeLink())
+      : onRoute ? h('div', { class: 'where' }, routeLink('')) : null,
       d.location && (d.uploader_email === this.app.me.email || this.app.me.admin)
         ? h('button', { class: 'link small', onclick: () => this.removeLocation(d) }, '✕ ', t('removeLocation')) : null,
       d.people.length ? h('div', { class: 'people' }, d.people.map(p => h('span', { class: 'chip', text: p }))) : null);

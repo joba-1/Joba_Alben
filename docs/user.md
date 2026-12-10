@@ -20,8 +20,10 @@ ein paar Minuten die KI. Du kannst sie jederzeit ändern.
 ungeschehen.
 
 **Reiseroute.** 🗺 Reiseroute auf der Titelseite zeigt auf einer Karte, wo die Fotos
-aufgenommen wurden, in zeitlicher Reihenfolge. Ein Punkt antippen zeigt die Fotos dort. Fotos,
-deren Aufnahmeort entfernt wurde, erscheinen nicht.
+aufgenommen wurden, in zeitlicher Reihenfolge. Ein Punkt antippen zeigt die Fotos dort. Helle,
+gestrichelte Punkte sind „vermutlich“: der Ort ist aus Fototexten und Albumbeschreibung
+erschlossen, nicht aus GPS-Daten. Fotos ohne bekannten Ort stehen als „unterwegs“ beim Punkt
+davor. Fotos, deren Aufnahmeort entfernt wurde, erscheinen nicht.
 
 **Foto entfernen.** In der Fotoansicht 🗑 „Foto entfernen“ (bei eigenen Fotos). Es verschwindet
 für alle, ist aber nicht gelöscht: der Admin kann es wiederherstellen.
@@ -56,7 +58,9 @@ You can pause, continue and abort uploads, and they resume after interruptions.
 
 **Arrange:** ✥, then drag photos or use ⋯. Changes apply for everyone, and you can undo them.
 
-**Route:** 🗺 on the title page shows where the photos were taken, in time order.
+**Route:** 🗺 on the title page shows where the photos were taken, in time order. Light, dashed
+points are "likely": inferred from the photo texts and album description, not from GPS.
+Photos without a known place are listed as "on the way" at the point before them.
 
 **Remove a photo:** 🗑 in the photo view (your own photos). The admin can restore it.
 

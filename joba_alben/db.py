@@ -253,7 +253,24 @@ CREATE TABLE guest (
 CREATE INDEX guest_link_idx ON guest(link_id);
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
+# v8: where a photo without coordinates was probably taken (`joba-alben locate`, locate.py).
+# Only for the travel route; never written into the photo or its download. lat/lon NULL = asked,
+# no answer (so a later run does not ask again unless --force).
+SCHEMA_V8 = """
+CREATE TABLE place_guess (
+  photo_id    INTEGER PRIMARY KEY REFERENCES photo(id),
+  lat         REAL,
+  lon         REAL,
+  place       TEXT NOT NULL DEFAULT '',
+  source      TEXT NOT NULL,              -- geocode (place name of the photo) | ai (from texts and album)
+  confidence  TEXT NOT NULL,              -- high | medium | low
+  reason      TEXT NOT NULL DEFAULT '',
+  model       TEXT,
+  created_at  REAL NOT NULL
+);
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]
 
 # The shared database of all albums on one server (/var/lib/joba-alben/shared.sqlite3): login
 # codes and device sessions, so one login is valid for every album (docs/spec-auth.md §3c).

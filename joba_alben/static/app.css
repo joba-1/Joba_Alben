@@ -302,8 +302,10 @@ dialog.modal h2:focus { outline: none; }
 .mv-stop span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--accent); color: #fff; font: 600 13px/1 system-ui, sans-serif; border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.mv-stop.likely span { background: var(--paper, #fff); color: var(--accent); border: 2px dashed var(--accent); }
 .mv-pop b { font-family: var(--serif); }
-.mv-thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mv-way { margin-top: 8px; }
+.mv-thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .mv-thumbs img { height: 64px; width: auto; border-radius: 3px; display: block; }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content { margin: 10px 12px; }

@@ -150,6 +150,7 @@ dismissed and the date), `feedback --all`.
 | Arrangement history | `joba-alben --instance X rollback --list`, then `rollback --to-rev N` |
 | Name new faces | `joba-fotoarchiv --label` (the shared faces DB), then `joba-alben --instance X reprocess` |
 | Retry failed AI processing | `joba-alben --instance X reprocess` |
+| Travel route for scans / photos without GPS | `joba-alben --instance X locate --dry-run` shows where each photo without a position was probably taken (its place name looked up, the rest guessed by the local AI from the album description, the texts and the order), with confidence and reason; without `--dry-run` it stores them for the 🗺 route, where they appear as "vermutlich". Write the itinerary into the album description first: it is the best source. Photos are asked once; `--force` asks again (after changing the description), `--no-ai` only looks up place names, `--clear` removes all guesses. Nothing is written into the photos. |
 | Restore a removed photo | Members remove photos with 🗑 in the photo view (their own; the admin any). Open ✥ Anordnen as admin: the trash below the pages has "↩ Wiederherstellen". |
 | Travel route map | On by default. `map.enabled: false` switches it off. Tiles are cached in `<data dir>/cache/tiles` (deletable at any time); `map.tile_url` selects another tile server, `map.attribution` its credit line. |
 | Regenerate images | After changing `images:` in the config: `joba-alben --instance X derive --force` |

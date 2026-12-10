@@ -155,6 +155,37 @@ def cmd_regroup(args) -> None:
     print(f"done: rev {before} -> {rev}. Undo everything with: rollback --to-rev {before}")
 
 
+def cmd_locate(args) -> None:
+    """Guess where photos without coordinates were taken, for the travel route (locate.py)."""
+    from .album import current_texts
+    from .locate import LocateError, locate
+
+    cfg = _cfg(args)
+    db = Database(cfg.db_path)
+    if args.clear:
+        with db.tx() as c:
+            n = c.execute("DELETE FROM place_guess").rowcount
+        print(f"{n} guessed place(s) removed; the route shows GPS positions only")
+        return
+    try:
+        res = locate(cfg, db, force=args.force, ai=not args.no_ai, model=args.model, store=not args.dry_run)
+    except LocateError as e:
+        sys.exit(f"locate: {e}")
+    if not res:
+        print("nothing to locate (every photo has a position or was asked before; --force asks again)")
+        return
+    titles = {pid: (t.get("title") or {}).get("de") or (t.get("title") or {}).get("en") or ""
+              for pid, t in current_texts(db, [r["id"] for r in res]).items()}
+    for r in res:
+        where = f"{r['place']} ({r['lat']:.4f}, {r['lon']:.4f})" if r["lat"] is not None else "-"
+        print(f"{r['id']:5}  {r['confidence']:6} {r['source']:7} {where:44.44}  {titles.get(r['id'], '')[:40]}")
+        if r["reason"]:
+            print(f"{'':21}{r['reason']}")
+    shown = sum(r["lat"] is not None and r["confidence"] in ("high", "medium") for r in res)
+    print(f"{len(res)} photo(s): {shown} on the map as likely, {len(res) - shown} stay 'on the way'"
+          + (" (dry run, nothing stored)" if args.dry_run else ""))
+
+
 def cmd_feedback(args) -> None:
     """Feedback from the album (newest first); --done marks entries as handled."""
     from .todo import when
@@ -452,6 +483,14 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--to-rev", type=int, default=0)
     p.add_argument("--list", action="store_true")
     p.set_defaults(fn=cmd_rollback)
+    p = sub.add_parser("locate", help="guess where photos without GPS were taken (place names, texts, album "
+                       "description; local AI) - for the travel route only")
+    p.add_argument("--dry-run", action="store_true", help="show the guesses, store nothing")
+    p.add_argument("--force", action="store_true", help="forget earlier guesses and ask again")
+    p.add_argument("--no-ai", action="store_true", help="only look up place names, no language model")
+    p.add_argument("--model", help="Ollama model (default: models.text of the Joba_Fotoarchiv config)")
+    p.add_argument("--clear", action="store_true", help="remove all guessed places")
+    p.set_defaults(fn=cmd_locate)
     p = sub.add_parser("regroup", help="re-lay all photos: time order, loosely grouped by place")
     p.add_argument("--per-page", type=int, help="most photos per page (default ui.photos_per_new_page)")
     p.add_argument("--dry-run", action="store_true", help="only show the planned pages")
