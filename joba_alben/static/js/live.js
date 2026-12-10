@@ -213,8 +213,9 @@ export class Live {
   // "Anna" or "Anna (2)" when one person is in the show on several devices
   label(m) {
     const same = (this.members?.members || []).filter(x => x.email === m.email);
-    if (same.length < 2) return m.name;
-    return `${m.name} (${same.findIndex(x => x.conn === m.conn) + 1})`;  // same numbering as in the chat
+    const name = m.name + (m.guest ? ` (${t('guestTag')})` : '');
+    if (same.length < 2) return name;
+    return `${name} (${same.findIndex(x => x.conn === m.conn) + 1})`;  // same numbering as in the chat
   }
 
   describe(st) {
@@ -259,7 +260,7 @@ export class Live {
     const mine = m.user === this.me;
     const photoIdx = m.photo ? this.app.order.findIndex(p => p.id === m.photo) : -1;
     return h('div', { class: 'msg' + (mine ? ' mine' : '') + (m.deleted ? ' deleted' : '') },
-      h('div', { class: 'msg-head' }, h('b', { text: m.name }), ' ',
+      h('div', { class: 'msg-head' }, h('b', { text: m.name + (m.guest ? ` (${t('guestTag')})` : '') }), ' ',
         h('small', { class: 'muted', text: fmtTs(m.ts, lang) + (m.edited ? ` · ${t('edited')}` : '') }),
         photoIdx >= 0 ? h('button', { class: 'link small', onclick: () => this.app.navigate(`/photo/${m.photo}`) }, `📷 ${photoIdx + 1}`) : null,
         mine && !m.deleted ? h('span', { class: 'msg-tools' },

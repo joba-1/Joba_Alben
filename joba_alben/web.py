@@ -21,6 +21,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from . import __version__, album, media
 from .auth import Auth, RateLimiter, Session
 from .config import SESSION_COOKIE, Config, mailbox_key
+from .guests import COOKIE as GUEST_COOKIE, GuestError, Guests, is_guest_id
 from .db import SHARED_MIGRATIONS, Database
 from .hub import Client, Hub
 from .live import Live
@@ -60,10 +61,11 @@ class AppState:
         self.hub = Hub()
         self.live = Live(self.db, self.hub, self.names)
         self.uploads = Uploads(cfg, self.db)
+        self.guests = Guests(cfg, self.db)
         self.worker = Worker(cfg, self.db, notify=self.hub.broadcast_threadsafe, mailer=self.mailer)
 
     def names(self) -> dict[str, str]:
-        return {e: u.name for e, u in self.cfg.users().items()}
+        return {**self.guests.names(), **{e: u.name for e, u in self.cfg.users().items()}}
 
 
 def client_ip(request_or_ws, cfg: Config) -> str:
@@ -112,6 +114,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         if start_worker:
             st.worker.start()
         reaper = asyncio.create_task(st.live.reaper())
+        greaper = asyncio.create_task(guest_reaper())
         with st.db.tx() as c:  # shows do not survive a restart (spec-live §3)
             c.execute("UPDATE show SET ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE ended_at IS NULL")
         try:
@@ -121,6 +124,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             log.exception("cleanup")
         yield
         reaper.cancel()
+        greaper.cancel()
         st.worker.stop()
 
     app = FastAPI(title="joba-alben", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
@@ -134,6 +138,25 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     def url(path: str) -> str:
         return f"{root}/{path.lstrip('/')}"
+
+    guest_cookie_path = f"{root}/"                # a guest login opens this album only
+
+    async def kick_guest(ident: str) -> None:
+        await st.hub.kick_email(ident)
+        await st.live.end_shows_of(ident)
+
+    async def guest_reaper() -> None:
+        """Disconnect guests whose link expired or was revoked (also by the CLI, another process)."""
+        while True:
+            await asyncio.sleep(30)
+            try:
+                idents = {c.email for c in list(st.hub.clients) if is_guest_id(c.email)}
+                idents |= {s.presenter for s in list(st.live.shows.values()) if is_guest_id(s.presenter)}
+                for ident in idents:
+                    if not st.guests.still_valid(ident):
+                        await kick_guest(ident)
+            except Exception:
+                log.exception("guest reaper")
 
     templates.env.globals.update(url=url, version=__version__)
 
@@ -149,9 +172,21 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         s, renewed = st.auth.resolve(token, client_ip(request, cfg))
         if s:
             s.user = cfg.user(s.email)   # None: logged in, but not a member of this album
+        if not (s and s.user):           # a member login wins over a guest login on the same device
+            g = guest_session(request.cookies.get(GUEST_COOKIE))
+            if g:
+                s, renewed = g, False
         request.state.fa_session = s
         request.state.fa_renew = (token, renewed)
         return s
+
+    def guest_session(token: str | None) -> Session | None:
+        g = st.guests.resolve(token)
+        if not g:
+            return None
+        u_ = Guests.user_of(g)
+        return Session(id=-g["gid"], email=u_.email, csrf=g["csrf"], remember=False, user=u_,
+                       guest_link=g["link_id"], guest_until=g["expires_at"])
 
     def set_cookie(resp: Response, token: str, max_age: int | None) -> None:
         resp.set_cookie(SESSION_COOKIE, token, max_age=max_age, path=cookie_path, httponly=True,
@@ -163,12 +198,15 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             set_cookie(resp, token, cfg["auth"]["session_idle_days"] * 86400)
         return resp
 
-    def need(request: Request) -> Session:
+    def need(request: Request, guests_ok: bool = False) -> Session:
+        """A member (or, with guests_ok, also a guest: looking, never changing anything)."""
         s = session_of(request)
         if not s:
             raise HTTPException(401, "login required")
         if not s.user:
             raise HTTPException(403, "no access to this album")
+        if s.user.is_guest and not guests_ok:
+            raise HTTPException(403, "not for guests")
         return s
 
     def need_csrf(request: Request, s: Session) -> None:
@@ -259,6 +297,13 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     @app.post("/logout")
     async def logout(request: Request):
         s = session_of(request)
+        if s and s.user and s.user.is_guest:
+            st.guests.end(s.email)
+            await kick_guest(s.email)
+            resp = templates.TemplateResponse(request, "guest.html", page_ctx(request, state="bye"))
+            resp.delete_cookie(GUEST_COOKIE, path=guest_cookie_path)
+            resp.headers["Clear-Site-Data"] = '"cache"'
+            return resp
         resp = RedirectResponse(url("/login"), status_code=303)
         if s:
             st.auth.revoke_session(s.id)
@@ -308,16 +353,125 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                         f"Alles Offene mit den möglichen Reaktionen: joba-alben --instance {cfg.instance} todo\n")
         return templates.TemplateResponse(request, "request_access.html", page_ctx(request, done=True))
 
+    # ------------------------------------------------------------ guest links (spec-auth §3d)
+    def guest_page(request: Request, state: str, status: int = 200, **kw):
+        return templates.TemplateResponse(request, "guest.html", page_ctx(request, state=state, **kw), status_code=status)
+
+    def link_info(link) -> dict:
+        issuer = cfg.user(link["created_by"])
+        return {"issuer": issuer.name if issuer else "", "until": time.strftime("%d.%m.%Y %H:%M", time.localtime(link["expires_at"]))}
+
+    @app.get("/g/{token}", response_class=HTMLResponse)
+    def guest_link_page(token: str, request: Request):
+        s = session_of(request)
+        if s and s.user:    # a member, or this device is already in as a guest
+            return RedirectResponse(url("/"), status_code=303)
+        link = st.guests.link_by_token(token)
+        if not link:
+            return guest_page(request, "invalid", 404)
+        return guest_page(request, "name", token=token, **link_info(link))
+
+    @app.post("/g/{token}", response_class=HTMLResponse)
+    async def guest_login(token: str, request: Request):
+        form = await request.form()
+        name = str(form.get("name", ""))[:200]
+        ip = client_ip(request, cfg)
+        link = st.guests.link_by_token(token)
+        if not link:
+            return guest_page(request, "invalid", 404)
+        if not st.limiter.hit("guest_login", ip, 30, 3600):
+            return guest_page(request, "name", 429, token=token, error="later", name=name, **link_info(link))
+        try:
+            dev, max_age = st.guests.login(token, name, ip, request.headers.get("user-agent", "")[:300])
+        except GuestError as e:
+            code = str(e)
+            if code == "link_invalid":
+                return guest_page(request, "invalid", 404)
+            return guest_page(request, "name", 403 if code == "full" else 400, token=token, error=code, name=name,
+                              **link_info(link))
+        log.info("guest %r via link %s ip=%s", name.strip(), link["id"], ip)
+        resp = RedirectResponse(url("/"), status_code=303)
+        resp.set_cookie(GUEST_COOKIE, dev, max_age=max_age, path=guest_cookie_path, httponly=True,
+                        secure=bool(cfg["server"]["cookie_secure"]), samesite="lax")
+        return resp
+
+    def _guest_link_mail(to: str, link_url: str, expires: float, issuer: str, note: str, reply_to: str) -> None:
+        title = cfg["instance"]["title"]
+        until = time.strftime("%d.%m.%Y %H:%M", time.localtime(expires))
+        note = f"\n{note.strip()}\n" if note.strip() else ""
+        try:
+            st.mailer.send(to, f"{issuer} zeigt dir das Fotoalbum „{title}“",
+                           f"Hallo,\n\n{issuer} lädt dich ein, das Fotoalbum „{title}“ als Gast anzusehen:\n{note}\n"
+                           f"    {link_url}\n\n"
+                           f"Der Link gilt bis {until} Uhr. Beim Öffnen gibst du nur deinen Namen an, ein Passwort gibt es nicht.\n"
+                           f"Als Gast kannst du alle Fotos ansehen, im Chat schreiben und bei Vorführungen zuschauen\n"
+                           f"oder selbst vorführen.\n\n"
+                           f"Wer den Link hat, kommt bis dahin ins Album – gib ihn also nur an Leute weiter, die die\n"
+                           f"Fotos sehen dürfen.\n\nViele Grüße\n{issuer}\n\n"
+                           f"---\n{issuer} invites you to view the photo album \"{title}\" as a guest: {link_url}\n"
+                           f"The link is valid until {until}. When you open it, just enter your name.\n",
+                           reply_to=reply_to)
+        except Exception:
+            log.exception("guest link mail to %s", to)
+
+    @app.get("/api/guest-links")
+    def api_guest_links(request: Request):
+        s = need(request)
+        return {"enabled": st.guests.enabled, "hours": cfg["guests"]["link_hours"],
+                "links": st.guests.links(s.user, include_old=False)}
+
+    @app.post("/api/guest-links")
+    async def api_guest_link_create(request: Request, bg: BackgroundTasks):
+        s = need(request)
+        need_csrf(request, s)
+        if not st.guests.enabled:
+            raise HTTPException(403, "guest links are switched off")
+        d = await body_json(request, 8000)
+        raw_to = d.get("mail_to") or []
+        if not isinstance(raw_to, list) or len(raw_to) > 10:
+            raise HTTPException(400, "mail_to: at most 10 addresses")
+        to = list(dict.fromkeys(str(a).strip().lower() for a in raw_to if str(a).strip()))
+        if any(not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", a) or len(a) > 254 for a in to):
+            raise HTTPException(400, "bad_address")
+        if not st.limiter.hit("guest_link", s.user.email, 30, 86400):
+            raise HTTPException(429)
+        for _ in to:
+            if not st.limiter.hit("guest_mail", s.user.email, int(cfg["guests"]["mails_per_day"]), 86400):
+                raise HTTPException(429, "too many mails today")
+        lid, token, expires = st.guests.create_link(s.user, str(d.get("label", "")), to)
+        link_url = origin + url(f"/g/{token}")
+        note = str(d.get("note", ""))[:1000]
+        for addr in to:
+            bg.add_task(_guest_link_mail, addr, link_url, expires, s.user.name, note, s.user.email)
+        log.info("guest link %s by %s, mailed to %s", lid, s.user.email, to)
+        return {"id": lid, "url": link_url, "expires_at": expires, "mailed_to": to}
+
+    @app.post("/api/guest-links/{lid}/revoke")
+    async def api_guest_link_revoke(lid: int, request: Request):
+        s = need(request)
+        need_csrf(request, s)
+        try:
+            idents = st.guests.revoke_link(lid, s.user)
+        except GuestError as e:
+            raise HTTPException(404 if str(e) == "not_found" else 403)
+        for ident in idents:
+            await kick_guest(ident)
+        return {"ok": True}
+
     # ------------------------------------------------------------ app shell (SPA routes)
     def shell(request: Request):
         s = session_of(request)
         if not s:
+            if request.cookies.get(GUEST_COOKIE):   # a guest whose link expired or was revoked
+                resp = templates.TemplateResponse(request, "guest.html", page_ctx(request, state="ended"), status_code=403)
+                resp.delete_cookie(GUEST_COOKIE, path=guest_cookie_path)
+                return resp
             return RedirectResponse(url("/login"), status_code=303)
         if not s.user:   # logged in for other albums, but not on this album's list
             resp = templates.TemplateResponse(request, "no_access.html", page_ctx(request), status_code=403)
             return finish(request, resp)
         boot = {"root": root, "csrf": s.csrf, "portal_url": portal_url, "me": {"email": s.user.email, "name": s.user.name,
-                "admin": s.user.is_admin}, "lang": lang_of(request), "title": cfg["instance"]["title"],
+                "admin": s.user.is_admin, "guest": s.user.is_guest, "guest_until": s.guest_until}, "lang": lang_of(request), "title": cfg["instance"]["title"],
                 "version": __version__, "admin_name": cfg["admin"].get("name") or "Admin", "upload": {k: cfg["upload"][k] for k in ("max_photos", "max_file_mb", "chunk_mb", "default_location")}}
         resp = templates.TemplateResponse(request, "app.html", page_ctx(request, boot=json.dumps(boot).replace("<", "\\u003c")))
         return finish(request, resp)
@@ -328,12 +482,12 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     # ------------------------------------------------------------ JSON API
     @app.get("/api/album")
     def api_album(request: Request):
-        need(request)
+        need(request, guests_ok=True)
         return finish(request, JSONResponse(album.album_state(st.db, st.names())))
 
     @app.get("/api/photo/{pid}")
     def api_photo(pid: int, request: Request):
-        s = need(request)
+        s = need(request, guests_ok=True)
         d = album.photo_detail(st.db, pid, st.names())
         if not d or (d["deleted"] and not s.user.is_admin):
             raise HTTPException(404)
@@ -344,14 +498,14 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
         names = st.names()
         rows = st.db.q("SELECT id, show_id, author, body, ts, edited_at, deleted_at, device FROM chat_msg"
                        " WHERE photo_id=? ORDER BY id", (pid,))
-        return [{"id": r["id"], "show": r["show_id"], "author": r["author"],
+        return [{"id": r["id"], "show": r["show_id"], "author": r["author"], "guest": is_guest_id(r["author"]),
                  "author_name": names.get(r["author"], r["author"].split("@")[0]) + (f" ({r['device']})" if r["device"] else ""),
                  "body": None if r["deleted_at"] else r["body"], "ts": r["ts"],
                  "edited": bool(r["edited_at"]), "deleted": bool(r["deleted_at"])} for r in rows]
 
     @app.get("/api/history")
     def api_history(request: Request, field: str, lang: str, photo: int | None = None, page: int | None = None):
-        need(request)
+        need(request, guests_ok=True)
         if lang not in album.LANGS or field not in album.MAX_TEXT:
             raise HTTPException(400)
         return album.text_history(st.db, photo, page, field, lang, st.names())
@@ -443,7 +597,9 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
 
     @app.get("/api/me")
     def api_me(request: Request):
-        s = need(request)
+        s = need(request, guests_ok=True)
+        if s.user.is_guest:
+            return {"guest": True, "name": s.user.name, "until": s.guest_until, "devices": []}
         devs = st.auth.devices(s.email)
         for d in devs:
             d["current"] = d["id"] == s.id
@@ -568,7 +724,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
     # ------------------------------------------------------------ media
     @app.get("/m/{sha}/{variant}.{fmt}")
     def media_file(sha: str, variant: str, fmt: str, request: Request):
-        s = need(request)
+        s = need(request, guests_ok=True)
         if not SHA_RE.match(sha) or variant not in media.VARIANTS or fmt not in media.FORMATS:
             raise HTTPException(404)
         ph = st.db.q1("SELECT deleted_at FROM photo WHERE sha256=?", (sha,))
@@ -615,10 +771,13 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             return
         token = ws.cookies.get(SESSION_COOKIE)
         s, _ = st.auth.resolve(token, client_ip(ws, cfg))
+        if s:
+            s.user = cfg.user(s.email)
+        if not (s and s.user):
+            s = guest_session(ws.cookies.get(GUEST_COOKIE)) or s
         if not s:
             await ws.close(code=4401)
             return
-        s.user = cfg.user(s.email)
         if not s.user:   # not a member of this album
             await ws.close(code=4403)
             return
@@ -632,7 +791,7 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
             await ws.close(code=4403)
             return
         st.hub.loop = asyncio.get_running_loop()
-        client = Client(ws=ws, email=s.user.email, name=s.user.name, session_id=s.id)
+        client = Client(ws=ws, email=s.user.email, name=s.user.name, session_id=s.id, guest_link=s.guest_link)
         st.hub.add(client)
         await ws.send_json({"t": "hello", "rev": st.db.album_rev(), "conn": client.conn, "version": __version__})
         await st.live.on_connect(client)
@@ -661,8 +820,8 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                     break
                 if msg.get("t") == "pong":
                     continue
-                if not cfg.user(s.email):  # removed from this album's list meanwhile
-                    break
+                if not (st.guests.still_valid(s.email) if s.user.is_guest else cfg.user(s.email)):
+                    break   # removed from this album's list, or the guest link ended, meanwhile
                 await st.live.handle(client, msg, s.user.is_admin, st.limiter)
         except WebSocketDisconnect:
             pass

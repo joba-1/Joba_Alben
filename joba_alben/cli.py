@@ -214,6 +214,37 @@ def cmd_requests(args) -> None:
         print(f"request #{rid} from {r['name']} <{r['email']}>: {'declined, mail sent' if args.decline else 'dismissed'}")
 
 
+def cmd_guests(args) -> None:
+    """Guest links of this album (active ones; --all also expired/revoked); --revoke ends one early."""
+    from .guests import Guests
+
+    cfg = _cfg(args)
+    g = Guests(cfg, Database(cfg.db_path))
+    if args.revoke:
+        for lid in args.revoke:
+            try:
+                n = len(g.revoke_link(lid, None))
+            except Exception as e:
+                print(f"guest link #{lid}: {e}")
+                continue
+            print(f"guest link #{lid} revoked ({n} guest device(s) are logged out within 30 s)")
+        return
+    links = g.links(None, include_old=args.all)
+    for l in links:
+        fmt = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+        print(f"#{l['id']} {l['state']:8} by {l['created_by_name']} <{l['created_by']}>, {fmt(l['created_at'])}"
+              f" → {fmt(l['expires_at'])}{'  „' + l['label'] + '“' if l['label'] else ''}")
+        if l["mailed_to"]:
+            print(f"    mailed to: {', '.join(l['mailed_to'])}")
+        for x in l["guests"]:
+            print(f"    guest {x['name']}: joined {fmt(x['created_at'])}, last seen {fmt(x['last_seen_at'])}"
+                  f"{' (logged out)' if x['ended'] else ''}")
+    if not links:
+        print("no active guest links" + ("" if args.all else " (--all shows expired and revoked ones)"))
+    elif not args.all:
+        print(f"\nrevoke one: joba-alben --instance {cfg.instance} guests --revoke <id>")
+
+
 def cmd_todo(args) -> None:
     """Everything in this album that waits for the admin, with the command for each reaction."""
     from .todo import connect_ro, format_items, items
@@ -406,6 +437,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--note", metavar="TEXT", help="with --decline: your own sentence instead of the standard one")
     p.add_argument("--dry-run", action="store_true", help="with --decline: show the mail, send and change nothing")
     p.set_defaults(fn=cmd_requests)
+    p = sub.add_parser("guests", help="guest links of this album; --revoke ends one early")
+    p.add_argument("--all", action="store_true", help="also expired and revoked links")
+    p.add_argument("--revoke", type=int, nargs="+", metavar="ID", help="revoke these links")
+    p.set_defaults(fn=cmd_guests)
     sub.add_parser("todo", help="everything open in this album, with the command for each reaction"
                    ).set_defaults(fn=cmd_todo)
     p = sub.add_parser("instances", help="all albums on this server and what is open in each")

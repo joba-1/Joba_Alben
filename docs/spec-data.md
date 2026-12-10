@@ -33,6 +33,10 @@ login_code   (id, email, code_hash, expires_at, attempts_left, used_at, ip, ua)
 session      (id, email, token_hash UNIQUE, remember, created_at, last_seen_at,
               expires_at, absolute_expires_at, ua, ip_last)
 access_request (id, name, email, message, ip, ts, notified_at, granted_at, dismissed_at)
+guest_link   (id, token_hash UNIQUE, created_by, label, created_at, expires_at, revoked_at,
+              revoked_by, mailed_to)                -- spec-auth §3d
+guest        (id, link_id, name, token_hash UNIQUE, csrf, created_at, last_seen_at, ended_at,
+              ip, ua)                               -- chat_msg.author / live identity: 'guest:<id>'
 ```
 
 Placement is stored directly on `photo` (`page_id`, `position`), because a photo appears on

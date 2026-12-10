@@ -91,7 +91,7 @@ export class PhotoView {
     const titleBlock = this.textBlock(d, 'title');
     const descBlock = this.textBlock(d, 'description');
     const tech = this.techBlock(d);
-    const dl = h('div', { class: 'downloads' },
+    const dl = h('div', { class: 'downloads member-only' },
       h('a', { class: 'button', href: this.app.u(`/dl/${d.id}`), download: '' }, '⬇ ', t('download'), h('small', { text: ` (${d.ext.toUpperCase()}, ${fmtBytes(d.bytes)})` })),
       d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null);
     const meta = h('div', { class: 'meta' },
@@ -107,7 +107,7 @@ export class PhotoView {
     const sendComment = () => { const v = cta.value.trim(); if (v) { live.send({ t: 'chat', photo: d.id, text: v }); cta.value = ''; } };
     const comments = h('section', { class: 'comments' }, h('h3', { text: t('comments') }),
       d.comments.length ? d.comments.map(c => h('div', { class: 'comment' + (c.deleted ? ' deleted' : '') },
-        h('b', { text: c.author_name }), ' ', h('small', { class: 'muted', text: fmtTs(c.ts, lang) + (c.show ? ' · ▶' : '') + (c.edited ? ` · ${t('edited')}` : '') }),
+        h('b', { text: c.author_name + (c.guest ? ` (${t('guestTag')})` : '') }), ' ', h('small', { class: 'muted', text: fmtTs(c.ts, lang) + (c.show ? ' · ▶' : '') + (c.edited ? ` · ${t('edited')}` : '') }),
         c.author === this.app.me.email && !c.deleted ? h('span', { class: 'msg-tools' },
           h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => editMessage(live, { id: c.id, text: c.body }) }, '✎'),
           h('button', { class: 'icon', title: t('delete'), 'aria-label': t('delete'), onclick: () => deleteMessage(live, c) }, '🗑')) : null,
@@ -127,7 +127,7 @@ export class PhotoView {
       text || (isTitle ? t('noTitle') : t('noDescription')));
     const tools = h('span', { class: 'tools' },
       fb ? h('span', { class: 'badge', title: t('otherLang'), text: lang === 'de' ? 'EN' : 'DE' }) : null,
-      h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.edit(d, field, block) }, '✎'),
+      h('button', { class: 'icon member-only', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.edit(d, field, block) }, '✎'),
       h('button', { class: 'icon', title: t('versions'), 'aria-label': t('versions'), onclick: () => this.versions(d, field) }, '🕘'));
     const block = h('div', { class: 'textblock ' + field }, view, tools);
     return block;
@@ -179,7 +179,7 @@ export class PhotoView {
     const show = (v) => {
       const diff = wordDiff(current.body, v.body);
       preview.replaceChildren(h('p', { class: 'diff' }, diff.map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
-        v.id !== current.id ? h('button', { class: 'primary', type: 'button', onclick: async () => {
+        v.id !== current.id ? h('button', { class: 'primary member-only', type: 'button', onclick: async () => {
           await api('POST', '/api/text', { photo: d.id, field, lang, body: v.body, parent: current.id });
           this.invalidate(d.id); this.fillPanel(); toast(t('restored'));
           document.querySelector('dialog.modal')?.close();

@@ -16,7 +16,7 @@ EMAIL = "test@example.org"
 
 def latest_code(after: int) -> str:
     for _ in range(50):
-        txt = LOG.read_text(errors="ignore")[after:]
+        txt = LOG.read_bytes()[after:].decode(errors="ignore")
         m = re.findall(r"lautet:\s+(\d{6})", txt)
         if m:
             return m[-1]

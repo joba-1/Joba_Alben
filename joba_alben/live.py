@@ -9,12 +9,18 @@ import time
 from dataclasses import dataclass, field
 
 from .db import Database
+from .guests import is_guest_id
 from .hub import Client, Hub
 
 log = logging.getLogger("joba_alben.live")
 MAX_CHAT = 1000
 PRESENTER_GRACE_S = 600  # a show without presenter ends after this
 VIEWS = ("album", "photo", "full")
+# guests (guest links) may chat and present; generous limits against abuse, on top of the
+# per-person ones: per guest and per link (one link can bring in many devices)
+GUEST_CHAT_PER_HOUR = 300
+GUEST_LINK_CHAT_PER_MIN = 120
+GUEST_SHOWS_PER_10MIN = 6
 
 
 @dataclass(eq=False)
@@ -49,7 +55,8 @@ class Live:
                                         for s in self.shows.values()]}
 
     def members_payload(self, s: Show) -> dict:
-        members = [{"conn": m.conn, "email": m.email, "name": m.name, "following": m.conn in s.following}
+        members = [{"conn": m.conn, "email": m.email, "name": m.name, "following": m.conn in s.following,
+                    "guest": m.guest_link is not None}
                    for m in sorted(s.members, key=lambda m: m.conn)]
         return {"t": "show.members", "show": s.id, "presenter": s.presenter, "presenter_name": s.presenter_name,
                 "presenter_conn": s.presenter_conn, "presenter_gone": s.presenter_gone_at is not None,
@@ -69,7 +76,7 @@ class Live:
         if r["device"]:
             name = f"{name} ({r['device']})"
         return {"t": "chat", "id": r["id"], "show": r["show_id"], "photo": r["photo_id"], "user": r["author"],
-                "name": name, "device": r["device"],
+                "name": name, "device": r["device"], "guest": is_guest_id(r["author"]),
                 "text": None if r["deleted_at"] else r["body"], "ts": r["ts"],
                 "edited": bool(r["edited_at"]), "deleted": bool(r["deleted_at"])}
 
@@ -113,6 +120,11 @@ class Live:
                 if s.presenter_gone_at and now - s.presenter_gone_at > PRESENTER_GRACE_S:
                     await self.end(s, reason="presenter_gone")
 
+    async def end_shows_of(self, ident: str, reason: str = "ended") -> None:
+        """A guest whose access ended presents nothing any more (no 10-minute grace)."""
+        for s in [s for s in self.shows.values() if s.presenter == ident]:
+            await self.end(s, reason=reason)
+
     async def end(self, s: Show, reason: str = "ended") -> None:
         self.shows.pop(s.id, None)
         with self.db.tx() as c:
@@ -125,7 +137,11 @@ class Live:
     # ------------------------------------------------------------ messages (client -> server)
     async def handle(self, c: Client, msg: dict, is_admin: bool, limiter) -> None:
         t = msg.get("t")
+        guest = c.guest_link is not None
         if t == "show.start":
+            if guest and not limiter.hit("guest_show", c.email, GUEST_SHOWS_PER_10MIN, 600):
+                await self.send(c, {"t": "error", "error": "rate_limited"})
+                return
             await self.start(c)
         elif t == "show.join":
             await self.join(c, msg.get("show"), bool(msg.get("resume")))
@@ -150,7 +166,11 @@ class Live:
             if s and (self._is_presenter(s, c) or is_admin):
                 await self.end(s)
         elif t in ("chat", "chat.edit", "chat.delete"):
-            if not limiter.hit("chat", c.email, 20, 10):
+            ok = limiter.hit("chat", c.email, 20, 10)
+            if ok and guest:
+                ok = (limiter.hit("guest_chat", c.email, GUEST_CHAT_PER_HOUR, 3600)
+                      and limiter.hit("guest_link_chat", str(c.guest_link), GUEST_LINK_CHAT_PER_MIN, 60))
+            if not ok:
                 await self.send(c, {"t": "error", "error": "rate_limited"})
                 return
             await getattr(self, t.replace(".", "_"))(c, msg)

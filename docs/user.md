@@ -30,6 +30,13 @@ Nachrichten kannst du bearbeiten und löschen, und sie bleiben als Kommentar am 
 
 **Ich.** Hier siehst du deine angemeldeten Geräte und kannst fremde abmelden.
 
+**Gäste einladen.** Unter „Ich → Gast-Links“ erstellst du einen Link für Gäste: zum selbst
+Weitergeben (Kopieren oder Teilen) oder per Mail vom Album verschickt. Er gilt 24 Stunden und kann
+von mehreren benutzt werden; jedes Gerät meldet sich mit einem eigenen Namen an. Gäste können alles
+ansehen, kommentieren, chatten und vorführen oder zuschauen – aber nichts ändern, hochladen oder
+herunterladen. Unter „Gast-Links“ siehst du, wer sich angemeldet hat, und kannst den Link jederzeit
+zurückziehen; dann sind alle Gäste sofort draußen. Der Link wird nur beim Erstellen angezeigt.
+
 ## English
 
 **Log in** with your email address and the 6-digit code from the mail. Untick "stay logged in" on
@@ -48,3 +55,8 @@ You can pause, continue and abort uploads, and they resume after interruptions.
 edit or delete your own messages.
 
 **Feedback:** "Feedback" sends a message to the album's admin.
+
+**Guests:** "Me → Guest links" creates a link for guests, to pass on yourself or mailed by the
+album. It is valid for 24 hours and may be used by several people; each device joins with its own
+name. Guests can look, comment, chat and present, but change, upload or download nothing. You see
+who joined and can revoke the link at any time; the link is only shown when you create it.

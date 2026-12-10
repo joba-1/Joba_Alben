@@ -93,6 +93,7 @@ B=http://127.0.0.1:<dev port>/album/<instance>; LOG=<server log>; OUT=<screensho
 .venv/bin/python tests/e2e/smoke.py      $B $LOG $OUT   # views on desktop + phone, screenshots
 .venv/bin/python tests/e2e/upload_e2e.py $B $LOG $OUT   # throttled upload, pause/continue, live push, dedupe
 .venv/bin/python tests/e2e/live_e2e.py   $B $LOG $OUT   # presenter + phone watcher, look around, chat, full view
+.venv/bin/python tests/e2e/guest_e2e.py  $B $LOG $OUT   # guest link: create, join with a name, look/comment/present only, revoke
 ```
 
 The E2E scripts read the login codes from the dev server log, which the `log` mail backend writes.

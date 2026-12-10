@@ -1,6 +1,6 @@
 // Joba_Alben single-page app: routing, header, push updates (spec-ui §1).
 
-import { h, api, u, boot, toast, modal, fmtReady, fmtTs, ROOT } from './util.js';
+import { h, api, u, boot, toast, modal, fmtReady, fmtTs, ROOT, ApiError } from './util.js';
 import { t, setLang, setAdminName, lang as curLang } from './i18n.js';
 import { AlbumView } from './albumview.js';
 import { PhotoView } from './photoview.js';
@@ -12,6 +12,7 @@ class App {
   constructor() {
     this.me = boot.me;
     this.u = u;
+    if (this.me.guest) document.body.classList.add('guest');   // look, chat, present - nothing else (CSS hides .member-only)
     setLang(boot.lang);
     setAdminName(boot.admin_name);
     this.lang = boot.lang;
@@ -32,7 +33,7 @@ class App {
     this.main = h('main', { id: 'main' });
     this.root.replaceChildren(this.header, this.live.bar, this.main);
     document.body.append(this.live.panel);
-    this.uploader = new Uploader(this);
+    this.uploader = this.me.guest ? null : new Uploader(this);
     addEventListener('popstate', () => this.route());
     this.route();
     this.connect();
@@ -80,7 +81,7 @@ class App {
     let m;
     let next, arg, full = false;
     if ((m = p.match(/^\/photo\/(\d+)(\/full)?$/))) { next = this.views.photo; arg = +m[1]; full = !!m[2]; }
-    else if (p === '/arrange') next = this.views.arrange;
+    else if (p === '/arrange' && !this.me.guest) next = this.views.arrange;
     else if (p === '/me') next = 'me';
     else if ((m = p.match(/^\/p\/(\d+)$/))) { next = this.views.album; arg = +m[1] - 1; }
     else { next = this.views.album; arg = -1; }  // '/' = title page
@@ -128,13 +129,13 @@ class App {
       this.btnBack,
       h('a', { class: 'brand', href: u('/'), onclick: (e) => { e.preventDefault(); this.navigate('/'); } },
         h('img', { src: u('/static/logo.svg'), alt: '', width: 28, height: 28 }), h('span', { class: 'lbl', text: boot.title })),
-      h('span', { class: 'grow' }), this.status, home, this.btnLive, up, this.btnArrange, fb, me);
+      h('span', { class: 'grow' }), this.status, home, this.btnLive, ...(this.me.guest ? [] : [up, this.btnArrange, fb]), me);
   }
 
   updateHeader() {
     const inAlbum = this.view === this.views.album;
     this.btnBack.hidden = inAlbum;
-    this.btnArrange.hidden = !inAlbum;
+    this.btnArrange.hidden = !inAlbum || this.me.guest;
     document.body.dataset.view = this.view === 'me' ? 'me' : Object.keys(this.views).find(k => this.views[k] === this.view);
   }
 
@@ -194,6 +195,7 @@ class App {
   // ---------------------------------------------------------------- me
   async renderMe() {
     const d = await api('GET', '/api/me');
+    if (d.guest) { this.renderGuestMe(d); return; }
     const devs = h('ul', { class: 'devices' }, d.devices.map(dev => h('li', {},
       h('div', {}, h('b', { text: shortUa(dev.ua) }), dev.current ? h('span', { class: 'chip', text: t('thisDevice') }) : null),
       h('div', { class: 'small muted', text: `${t('lastUsed')} ${fmtTs(dev.last_seen_at, curLang)} · ${dev.remember ? t('remembered') : t('sessionOnly')}` }),
@@ -207,7 +209,79 @@ class App {
       h('h1', { text: d.name }), h('p', { class: 'muted', text: d.email }),
       h('label', {}, t('language'), ' ', langSel),
       h('h2', { text: t('myDevices') }), devs, logout,
+      this.guestLinksSection(),
       h('p', { class: 'small muted', text: `Joba_Alben ${boot.version}` })));
+  }
+
+  langSelect() {
+    const sel = h('select', { onchange: () => {
+      document.cookie = `fa_lang=${sel.value}; path=${ROOT || ''}/; max-age=31536000; samesite=lax`;
+      location.reload();
+    } }, [['de', 'Deutsch'], ['en', 'English']].map(([v, l]) => h('option', { value: v, selected: v === curLang }, l)));
+    return sel;
+  }
+
+  renderGuestMe(d) {
+    const logout = h('form', { method: 'post', action: u('/logout') }, h('button', { class: 'primary', type: 'submit' }, t('logout')));
+    this.main.replaceChildren(h('div', { class: 'me card' },
+      h('h1', { text: d.name }), h('p', { class: 'muted', text: `${t('guestUntil')} ${fmtTs(d.until, curLang)}` }),
+      h('p', { text: t('guestHint') }),
+      h('label', {}, t('language'), ' ', this.langSelect()), logout,
+      h('p', { class: 'small muted', text: `Joba_Alben ${boot.version}` })));
+  }
+
+  // ---------------------------------------------------------------- guest links (spec-auth §3d)
+  guestLinksSection() {
+    const box = h('section', { class: 'guestlinks' });
+    const load = async () => {
+      let d;
+      try { d = await api('GET', '/api/guest-links'); } catch { box.replaceChildren(); return; }
+      if (!d.enabled) { box.replaceChildren(); return; }
+      const list = d.links.length ? h('ul', { class: 'devices' }, d.links.map(l => h('li', {},
+        h('div', {}, h('b', { text: l.label || '🔗' }), this.me.admin && l.created_by !== this.me.email
+          ? h('span', { class: 'muted', text: ` ${t('byIssuer')} ${l.created_by_name}` }) : null),
+        h('div', { class: 'small muted', text: `${t('validUntil')} ${fmtTs(l.expires_at, curLang)}`
+          + (l.mailed_to.length ? ` · ✉ ${l.mailed_to.join(', ')}` : '') }),
+        l.guests.length ? h('div', { class: 'small', text: `${t('guestsJoined')} ${l.guests.map(g => g.name + (g.ended ? ' ✕' : '')).join(', ')}` }) : null,
+        h('button', { onclick: async () => {
+          if (await modal(t('revoke'), h('p', { text: t('reallyRevoke') }), [{ label: t('cancel'), value: 'no' }, { label: t('revoke'), value: 'yes', primary: true }]) !== 'yes') return;
+          try { await api('POST', `/api/guest-links/${l.id}/revoke`); toast(t('revoked')); } catch { toast(t('error'), { error: true }); }
+          load();
+        } }, t('revoke'))))) : h('p', { class: 'muted small', text: t('noGuestLinks') });
+      box.replaceChildren(h('h2', { text: t('guestLinks') }),
+        h('p', { class: 'small muted', text: t('guestLinksIntro').replace('{hours}', d.hours) }),
+        h('button', { onclick: () => this.createGuestLink(load) }, t('newGuestLink')), list);
+    };
+    load();
+    return box;
+  }
+
+  async createGuestLink(reload) {
+    const label = h('input', { maxlength: 100 });
+    const to = h('input', { type: 'text', inputmode: 'email', placeholder: 'anna@example.org, ben@example.org' });
+    const note = h('textarea', { rows: 2, maxlength: 1000 });
+    const r = await modal(t('newGuestLink').replace('+ ', ''), h('div', { class: 'feedback' },
+      h('label', {}, t('guestLabel'), label), h('label', {}, t('guestMailTo'), to), h('label', {}, t('guestNote'), note)),
+      [{ label: t('cancel'), value: 'no' }, { label: t('create'), value: 'yes', primary: true }]);
+    if (r !== 'yes') return;
+    const mail_to = to.value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+    let d;
+    try { d = await api('POST', '/api/guest-links', { label: label.value, mail_to, note: note.value }); }
+    catch (e) {
+      const msg = e instanceof ApiError && e.status === 400 ? t('badAddress') : e instanceof ApiError && e.status === 429 ? t('tooMany') : t('error');
+      toast(msg, { error: true }); return;
+    }
+    const field = h('input', { value: d.url, readonly: true, class: 'linkfield', onfocus: (e) => e.target.select() });
+    const copy = h('button', { type: 'button', onclick: async () => {
+      try { await navigator.clipboard.writeText(d.url); toast(t('copied')); } catch { field.select(); }
+    } }, t('copy'));
+    const share = navigator.share ? h('button', { type: 'button', onclick: () => navigator.share({ title: boot.title, url: d.url }).catch(() => {}) }, t('share')) : null;
+    await modal(t('guestLinkReady'), h('div', { class: 'feedback' },
+      h('p', { class: 'small', text: t('guestLinkShown') }), field, h('div', { class: 'row' }, copy, share),
+      h('p', { class: 'small muted', text: `${t('validUntil')} ${fmtTs(d.expires_at, curLang)}`
+        + (d.mailed_to.length ? ` · ${t('mailedTo')} ${d.mailed_to.join(', ')}` : '') })),
+      [{ label: t('close'), value: 'ok', primary: true }]);
+    reload();
   }
 
   // ---------------------------------------------------------------- push updates (spec-live §2)
@@ -240,7 +314,7 @@ class App {
       } else this.live.onMessage(m);
     };
     ws.onclose = (ev) => {
-      if (ev.code === 4401) { location.href = u('/login'); return; }
+      if (ev.code === 4401) { location.href = u(this.me.guest ? '/' : '/login'); return; }  // a guest sees why it ended
       this.status.classList.add('off'); this.status.title = t('offline');
       setTimeout(() => this.connect(Math.min(delay * 2, 30000)), alive ? 1000 : delay);
     };

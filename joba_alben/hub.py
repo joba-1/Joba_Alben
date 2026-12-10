@@ -20,6 +20,7 @@ class Client:
     email: str
     name: str
     session_id: int
+    guest_link: int | None = None   # a guest's link (rate limits per link); None for members
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=200))
     loop: asyncio.AbstractEventLoop = field(default_factory=asyncio.get_running_loop)
     conn: int = field(default_factory=lambda: next(_conn_ids))  # one id per open connection (device tab)

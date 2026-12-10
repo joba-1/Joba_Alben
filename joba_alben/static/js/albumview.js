@@ -54,7 +54,7 @@ export class AlbumView {
         this._dragHint = true;   // the following click must not open the photo
         let shown = false;
         try { shown = sessionStorage.getItem('fa_drag_hint') === '1'; sessionStorage.setItem('fa_drag_hint', '1'); } catch { /* private mode */ }
-        if (!shown) toast(t('dragHint'), { ms: 8000, action: { label: '✥ ' + t('arrange'), fn: () => this.app.navigate('/arrange') } });
+        if (!shown && !this.app.me.guest) toast(t('dragHint'), { ms: 8000, action: { label: '✥ ' + t('arrange'), fn: () => this.app.navigate('/arrange') } });
       };
       addEventListener('pointermove', move);
       addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
@@ -88,7 +88,7 @@ export class AlbumView {
         h('h1', { text: boot.title }),
         h('div', { class: 'tp-desc' + (desc ? '' : ' muted') + (fb ? ' fallback' : '') }, desc || t('addAlbumDescription')),
         h('div', { class: 'tp-tools' },
-          h('button', { class: 'icon', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.editDescription() }, '✎'),
+          h('button', { class: 'icon member-only', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.editDescription() }, '✎'),
           h('button', { class: 'icon', title: t('versions'), 'aria-label': t('versions'), onclick: () => this.descriptionVersions() }, '🕘')),
         h('p', { class: 'muted', text: `${n} ${t('photos')} · ${this.app.album.pages.length} ${t('pages')}` }),
         h('p', { class: 'muted small', text: t('privateNote') })));
@@ -119,7 +119,7 @@ export class AlbumView {
     const preview = h('div', { class: 'vpreview' });
     const show = (v) => preview.replaceChildren(
       h('p', { class: 'diff' }, wordDiff(current.body, v.body).map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
-      v.id !== current.id ? h('button', { class: 'primary', type: 'button', onclick: async () => {
+      v.id !== current.id ? h('button', { class: 'primary member-only', type: 'button', onclick: async () => {
         await api('POST', '/api/text', { field: 'album_description', lang, body: v.body, parent: current.id });
         document.querySelector('dialog.modal')?.close();
         await this.app.reloadAlbum(null, true, true);

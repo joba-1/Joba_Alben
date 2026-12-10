@@ -95,6 +95,38 @@ without logging in by itself, can be added later.
   remain the controls.
 - **Admin CLI:** `devices` and `revoke` work on the shared database, i.e. for all albums.
 
+## 3d. Guest links
+
+- **Who:** any member (not a guest) creates a link on "Ich" → "Gast-Links": optionally with a
+  label only they see, and optionally mailed from the album to up to 10 addresses with a
+  personal line (reply-to: the issuer). The link is shown **once**; the database keeps only its
+  SHA-256 hash, like sessions.
+- **Validity:** `guests.link_hours` (24) from creation. The link ends early when the issuer or the
+  admin revokes it (in the UI or `joba-alben guests --revoke`), when the issuer is removed from
+  `users:`, or when `guests.enabled` is switched off.
+- **Joining:** `/album/<album>/g/<token>` asks for a name; each device joins on its own. The name
+  must be unique in the album, case-insensitively, against the members' names and the names of
+  guests whose link is still valid (2–40 characters, no `@`). At most `guests.max_per_link` (50)
+  devices per link; 30 join attempts per IP and hour.
+- **Guest login:** cookie `ja_guest`, `Path=/album/<album>/` (this album only), `HttpOnly`,
+  `SameSite=Lax`, expiring with the link; the database stores only the token's hash. The guest
+  rows live in the album's own database, never in the shared login database. A member login on
+  the same device wins over a guest login. Logging out ends that guest device; the name is free
+  again.
+- **Rights:** read the album, photos, derivatives, comments and text history; chat and comment;
+  start, follow and hand over shows. Everything else answers 403: texts, arrangement, undo,
+  uploads, location removal, **original downloads**, feedback, guest links. The server checks
+  this per endpoint (deny by default: `need()` refuses guests unless the route allows them); the
+  UI merely hides what a guest cannot use.
+- **Ending:** revoking, expiry or logout disconnects open WebSockets at once (revocation in the
+  app) or within 30 s (expiry, revocation by the CLI), and a show presented by that guest ends
+  immediately. The guest's next page load explains that the access has ended.
+- **Identity in data:** chat rows and live connections use `guest:<id>`; the name is shown with
+  "(Gast)". Guest rows are kept after expiry so that old comments keep their author's name.
+- **Rate limits for guests** (on top of the per-person ones in §4): 300 chat messages per hour
+  per guest, 120 per minute per link, 6 show starts per 10 minutes per guest; guest-link mails
+  `guests.mails_per_day` (30) per member, 30 links per member and day.
+
 ## 4. Rate limits (anti-abuse, protects the Gmail relay)
 
 | Scope | Limit |
@@ -122,6 +154,7 @@ without logging in by itself, can be added later.
 | R11 | **Stored XSS** via descriptions, chat or page titles. | High if wrong | Plain text only, Jinja autoescape, `textContent` in JS, and a strict CSP: `default-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'`. |
 | R13 | **The start page reveals the titles of public albums** and that an album exists. | Accepted | Titles and blurbs only; no photos, member names or counts. Private albums are not listed. |
 | R14 | **Spam through the request form.** | Low | Honeypot, signed timing token, rate limits. Mail goes only to the admin. |
+| R15 | **A guest link is a bearer secret.** Whoever has it can join for its remaining lifetime, also people the issuer did not mean. | Medium (accepted) | 24 h lifetime; each device must give a unique name, which shows up in the issuer's list and in the chat; the issuer and the admin can revoke at once; guests change nothing and get no originals; per-link device cap. |
 | R12 | **Email address forms.** Case and plus-addressing (`Anna@` vs `anna+x@`) could slip past the allowlist or create duplicate identities. | Low | Lower-case comparison. `@gmail.com` and `@googlemail.com` count as the same mailbox (owner decision 2026-12-09), silently, in both directions. Sessions, ownership and rate limits always use the address as written in the config. Nothing else is normalised: plus tags and dots must match an entry exactly. |
 
 **Bottom line:** with trusted owners the design is sound. The real exposure is R1 to R3: the

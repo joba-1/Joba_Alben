@@ -31,6 +31,8 @@ class Session:
     csrf: str
     remember: bool
     user: User | None = None
+    guest_link: int | None = None    # set for a guest (guests.py): the link they came in with
+    guest_until: float | None = None  # when that link, and so this guest login, ends
 
 
 class RateLimiter:

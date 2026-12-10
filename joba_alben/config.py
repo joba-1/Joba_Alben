@@ -40,6 +40,8 @@ DEFAULTS: dict[str, Any] = {
         "codes_global_day": 100,
         "verify_per_ip_hour": 30,
     },
+    # guest links (docs/spec-auth.md §3d): any member may create one, valid link_hours
+    "guests": {"enabled": True, "link_hours": 24, "max_per_link": 50, "mails_per_day": 30},
     "upload": {"max_photos": 400, "max_file_mb": 60, "chunk_mb": 1, "default_location": ""},
     "fotoarchiv": {"enabled": False, "cmd": "", "cwd": "", "config": "", "describe_instructions": ""},
     "mail": {"backend": "smtp", "smtp_host": "localhost", "smtp_port": 25, "from": ""},
@@ -81,6 +83,7 @@ class User:
     email: str
     name: str
     is_admin: bool = False
+    is_guest: bool = False   # logged in through a guest link (guests.py): look, chat, present - nothing else
 
 
 @dataclass

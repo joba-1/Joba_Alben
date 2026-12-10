@@ -16,7 +16,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 def code_after(pos):
     for _ in range(50):
-        m = re.findall(r"lautet:\s+(\d{6})", LOG.read_text(errors="ignore")[pos:])
+        m = re.findall(r"lautet:\s+(\d{6})", LOG.read_bytes()[pos:].decode(errors="ignore"))
         if m:
             return m[-1]
         time.sleep(0.2)

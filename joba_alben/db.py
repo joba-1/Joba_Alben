@@ -225,7 +225,35 @@ SCHEMA_V6 = """
 ALTER TABLE access_request ADD COLUMN dismissed_at REAL;
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]
+# v7: guest links and the guests who logged in through them (guests.py)
+SCHEMA_V7 = """
+CREATE TABLE guest_link (
+  id          INTEGER PRIMARY KEY,
+  token_hash  TEXT NOT NULL UNIQUE,
+  created_by  TEXT NOT NULL,
+  label       TEXT NOT NULL DEFAULT '',
+  created_at  REAL NOT NULL,
+  expires_at  REAL NOT NULL,
+  revoked_at  REAL,
+  revoked_by  TEXT,
+  mailed_to   TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE guest (
+  id           INTEGER PRIMARY KEY,
+  link_id      INTEGER NOT NULL REFERENCES guest_link(id),
+  name         TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,
+  csrf         TEXT NOT NULL,
+  created_at   REAL NOT NULL,
+  last_seen_at REAL NOT NULL,
+  ended_at     REAL,
+  ip           TEXT,
+  ua           TEXT
+);
+CREATE INDEX guest_link_idx ON guest(link_id);
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
 
 # The shared database of all albums on one server (/var/lib/joba-alben/shared.sqlite3): login
 # codes and device sessions, so one login is valid for every album (docs/spec-auth.md §3c).

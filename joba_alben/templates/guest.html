@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set de = lang == 'de' %}
+{% block bodyclass %}plain{% endblock %}
+{% block body %}
+<main class="card login">
+  <img class="logo" src="{{ url('/static/logo.svg') }}" alt="" width="72" height="72">
+  <h1>{{ title }}</h1>
+  {% if state == 'name' %}
+    <p>{% if issuer %}<b>{{ issuer }}</b> {{ 'zeigt dir dieses Fotoalbum.' if de else 'is showing you this photo album.' }}{% endif %}
+      {{ 'Als Gast kannst du alle Fotos ansehen, im Chat schreiben und bei Vorführungen mitmachen.' if de else 'As a guest you can look at all photos, chat and join shows.' }}</p>
+    <form method="post" action="{{ url('/g/' ~ token) }}">
+      <label for="name">{{ 'Dein Name' if de else 'Your name' }}</label>
+      <input id="name" name="name" value="{{ name or '' }}" maxlength="40" autocomplete="name" required autofocus>
+      <p class="small muted">{{ 'So sehen dich die anderen, z. B. im Chat. Er muss im Album eindeutig sein.' if de else 'This is how the others see you, e.g. in the chat. It must be unique in the album.' }}</p>
+      {% if error == 'name_taken' %}<p class="error">{{ 'Diesen Namen gibt es hier schon – bitte einen anderen wählen, z. B. mit Nachnamen oder Ort.' if de else 'This name is already taken here – please choose another one, e.g. with a surname or place.' }}</p>
+      {% elif error == 'name_invalid' %}<p class="error">{{ 'Bitte einen Namen mit 2 bis 40 Zeichen eingeben (ohne @).' if de else 'Please enter a name of 2 to 40 characters (no @).' }}</p>
+      {% elif error == 'full' %}<p class="error">{{ 'Mit diesem Link sind schon zu viele Geräte angemeldet.' if de else 'Too many devices have already joined with this link.' }}</p>
+      {% elif error == 'later' %}<p class="error">{{ 'Zu viele Versuche – bitte später noch einmal.' if de else 'Too many attempts – please try again later.' }}</p>{% endif %}
+      <button class="primary" type="submit">{{ 'Album ansehen' if de else 'View album' }}</button>
+    </form>
+    <p class="small muted sep">{{ 'Gültig bis' if de else 'Valid until' }} {{ until }}. {{ 'Danach endet der Gastzugang von selbst.' if de else 'The guest access ends by itself after that.' }}</p>
+  {% elif state == 'invalid' %}
+    <p>{{ 'Dieser Gast-Link ist abgelaufen oder wurde zurückgezogen.' if de else 'This guest link has expired or was revoked.' }}</p>
+    <p class="muted">{{ 'Bitte frag die Person, von der du ihn hast, nach einem neuen.' if de else 'Please ask the person who gave it to you for a new one.' }}</p>
+  {% elif state == 'ended' %}
+    <p>{{ 'Dein Gastzugang ist beendet: Der Link ist abgelaufen oder wurde zurückgezogen.' if de else 'Your guest access has ended: the link expired or was revoked.' }}</p>
+    <p class="muted">{{ 'Für einen neuen Zugang brauchst du einen neuen Link.' if de else 'You need a new link for new access.' }}</p>
+  {% elif state == 'bye' %}
+    <p>{{ 'Du bist abgemeldet. Solange der Link gilt, kannst du dich damit wieder anmelden.' if de else 'You are logged out. While the link is valid you can use it to log in again.' }}</p>
+  {% endif %}
+  <p class="muted small sep">{{ 'Mitglied des Albums?' if de else 'Member of this album?' }} <a href="{{ url('/login') }}">{{ 'Mit E-Mail anmelden' if de else 'Log in with email' }}</a></p>
+</main>
+{% endblock %}

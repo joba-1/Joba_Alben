@@ -36,6 +36,12 @@ auth:
   session_absolute_days: 365         # hard cap even with daily use
   ephemeral_idle_hours: 12           # "don't stay logged in"
 
+guests:                              # guest links: any member can create one (Ich -> Gast-Links)
+  enabled: true
+  link_hours: 24                     # a link and every guest login through it end after this
+  max_per_link: 50                   # devices that may log in with one link
+  mails_per_day: 30                  # guest-link mails one member may have sent per day
+
 upload:
   max_photos: 400
   max_file_mb: 60
