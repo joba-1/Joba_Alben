@@ -56,7 +56,9 @@ export class ArrangeView {
       h('span', { class: 'grow' }),
       h('button', { onclick: () => this.undo() }, '↶ ', t('undo')),
       h('button', { class: 'primary', onclick: () => this.app.navigate('/') }, t('done')));
-    this.scroller = h('div', { class: 'arrange-scroll' }, list);
+    this.trash = h('section', { class: 'trash', hidden: true });
+    this.scroller = h('div', { class: 'arrange-scroll' }, list, this.trash);
+    if (this.app.me.admin) this.loadTrash();
     this.container.replaceChildren(h('div', { class: 'arrangeview' }, banner, this.scroller));
     const Sortable = window.Sortable;
     for (const grid of list.querySelectorAll('.grid')) {
@@ -73,6 +75,19 @@ export class ArrangeView {
         },
       }));
     }
+  }
+
+  async loadTrash() {
+    let items = [];
+    try { items = await api('GET', '/api/trash'); } catch { return; }
+    this.trash.hidden = !items.length;
+    this.trash.replaceChildren(
+      h('h2', { text: `🗑 ${t('trash')} (${items.length})` }),
+      h('p', { class: 'small muted', text: t('trashHint') }),
+      h('div', { class: 'grid' }, items.map(it => h('div', { class: 'athumb', style: { '--r': it.w / it.h } },
+        h('img', { class: 'thumb', src: imgUrl(it.sha, 'thumb'), alt: pick(it.title)[0] || '', loading: 'lazy' }),
+        h('div', { class: 'cap', text: `${pick(it.title)[0] || t('noTitle')} · ${it.deleted_by}` }),
+        h('button', { class: 'restore', type: 'button', onclick: () => this.op({ op: 'photo.restore', photo: it.id }, t('restored')) }, '↩ ', t('restore'))))));
   }
 
   insertBtn(at) {

@@ -85,7 +85,7 @@ These cover spec-auth R4, R5, R6 and R11, with a test each:
 ## How to run
 
 ```bash
-.venv/bin/python -m pytest -q                       # unit + integration (54 tests, ~25 s)
+.venv/bin/python -m pytest -q                       # unit + integration (82 tests, ~35 s)
 .venv/bin/joba-alben --config dev.yaml serve --mount # dev server with mail backend "log"
 export ADMIN_EMAIL=<admin.email of dev.yaml>   # presenter/second browser in the E2E scripts
 export PW_CHROMIUM=<path to a Chromium headless shell>   # optional; default: Playwright's own browser
@@ -93,6 +93,12 @@ B=http://127.0.0.1:<dev port>/album/<instance>; LOG=<server log>; OUT=<screensho
 .venv/bin/python tests/e2e/smoke.py      $B $LOG $OUT   # views on desktop + phone, screenshots
 .venv/bin/python tests/e2e/upload_e2e.py $B $LOG $OUT   # throttled upload, pause/continue, live push, dedupe
 .venv/bin/python tests/e2e/live_e2e.py   $B $LOG $OUT   # presenter + phone watcher, look around, chat, full view
+.venv/bin/python tests/e2e/fullview_e2e.py $B $LOG $OUT # full view: right photo, right aspect ratio, back
+.venv/bin/python tests/e2e/dialogs_e2e.py  $B $LOG $OUT # dialogs close on cancel / Esc
+.venv/bin/python tests/e2e/arrange_e2e.py  $B $LOG $OUT # drag between pages in Arrange
+.venv/bin/python tests/e2e/versions_e2e.py $B $LOG      # version dialogs never show "null"
+.venv/bin/python tests/e2e/remove_e2e.py   $B $LOG      # admin removes a photo, trash, restore
+.venv/bin/python tests/e2e/map_e2e.py      $B $LOG $OUT # route map: stops, popup, photo <-> map (needs located photos)
 .venv/bin/python tests/e2e/guest_e2e.py  $B $LOG $OUT   # guest link: create, join with a name, look/comment/present only, revoke
 ```
 

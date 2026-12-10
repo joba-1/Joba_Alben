@@ -1,7 +1,7 @@
 // Photo view (single photo, texts, metadata, versions) and full view via
 // PhotoSwipe (spec-ui §3, §4, §6).
 
-import { h, api, imgUrl, toast, modal, fmtBytes, fmtDate, fmtTs, wordDiff, ApiError, boot } from './util.js';
+import { h, fill, api, imgUrl, toast, modal, fmtBytes, fmtDate, fmtTs, wordDiff, ApiError, boot } from './util.js';
 import { t, pick, lang } from './i18n.js';
 import PhotoSwipe from '../vendor/photoswipe.esm.min.js';
 import { editMessage, deleteMessage } from './live.js';
@@ -91,14 +91,17 @@ export class PhotoView {
     const titleBlock = this.textBlock(d, 'title');
     const descBlock = this.textBlock(d, 'description');
     const tech = this.techBlock(d);
+    const mayRemove = d.uploader_email === this.app.me.email || this.app.me.admin;
     const dl = h('div', { class: 'downloads member-only' },
       h('a', { class: 'button', href: this.app.u(`/dl/${d.id}`), download: '' }, '⬇ ', t('download'), h('small', { text: ` (${d.ext.toUpperCase()}, ${fmtBytes(d.bytes)})` })),
-      d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null);
+      d.ext === 'heic' ? h('a', { class: 'button', href: this.app.u(`/dl/${d.id}?jpeg=1`), download: '' }, '⬇ ', t('downloadJpeg')) : null,
+      mayRemove ? h('button', { class: 'remove', type: 'button', onclick: () => this.remove(d) }, '🗑 ', t('removePhoto')) : null);
     const meta = h('div', { class: 'meta' },
       d.taken ? h('div', { class: 'when', text: fmtDate(d.taken, d.taken_precision, lang) }) : null,
       d.location ? h('div', { class: 'where' }, '📍 ', d.location.display || [d.location.name, d.location.city].filter(Boolean).join(', '),
         d.location.likely ? h('small', { class: 'muted', text: ` (${t('likely')})` }) : null,
-        d.exif.lat != null ? h('a', { class: 'small', href: `https://www.openstreetmap.org/?mlat=${d.exif.lat}&mlon=${d.exif.lon}#map=14/${d.exif.lat}/${d.exif.lon}`, target: '_blank', rel: 'noopener noreferrer', text: ' ↗ OSM' }) : null) : null,
+        d.exif.lat != null ? h('a', { class: 'small', href: `https://www.openstreetmap.org/?mlat=${d.exif.lat}&mlon=${d.exif.lon}#map=14/${d.exif.lat}/${d.exif.lon}`, target: '_blank', rel: 'noopener noreferrer', text: ' ↗ OSM' }) : null,
+        d.exif.lat != null && boot.map ? h('a', { class: 'small', href: this.app.u(`/map/${d.id}`), onclick: (e) => { e.preventDefault(); this.app.navigate(`/map/${d.id}`); }, text: ' · 🗺 ' + t('route') }) : null) : null,
       d.location && (d.uploader_email === this.app.me.email || this.app.me.admin)
         ? h('button', { class: 'link small', onclick: () => this.removeLocation(d) }, '✕ ', t('removeLocation')) : null,
       d.people.length ? h('div', { class: 'people' }, d.people.map(p => h('span', { class: 'chip', text: p }))) : null);
@@ -178,7 +181,7 @@ export class PhotoView {
     const preview = h('div', { class: 'vpreview' });
     const show = (v) => {
       const diff = wordDiff(current.body, v.body);
-      preview.replaceChildren(h('p', { class: 'diff' }, diff.map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
+      fill(preview, h('p', { class: 'diff' }, diff.map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
         v.id !== current.id ? h('button', { class: 'primary member-only', type: 'button', onclick: async () => {
           await api('POST', '/api/text', { photo: d.id, field, lang, body: v.body, parent: current.id });
           this.invalidate(d.id); this.fillPanel(); toast(t('restored'));
@@ -196,6 +199,20 @@ export class PhotoView {
     }
     show(current);
     await modal(`${t('versions')} – ${t(field)}`, h('div', { class: 'vwrap' }, list, preview), [{ label: t('close'), value: 'close' }]);
+  }
+
+  async remove(d) {
+    const r = await modal(t('removePhoto'), h('p', { text: t('reallyRemove') }),
+      [{ label: t('cancel'), value: 'no' }, { label: t('removePhoto'), value: 'yes', primary: true }]);
+    if (r !== 'yes') return;
+    const { next, prev } = this.neighbours();
+    try {
+      await api('POST', '/api/op', { op: 'photo.delete', photo: d.id });
+      toast(t('removed'));
+      await this.app.reloadAlbum(null, false, true);
+      const target = next || prev;
+      this.app.navigate(target ? `/photo/${target.id}` : '/', true);
+    } catch { toast(t('error'), { error: true }); }
   }
 
   async removeLocation(d) {
@@ -328,9 +345,17 @@ export class PhotoView {
     const onResize = () => requestAnimationFrame(() => { if (this.pswp) this.pswp.updateSize(true); });
     document.addEventListener('fullscreenchange', onFs);
     addEventListener('resize', onResize);
+    addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);   // iOS: address bar in/out, no window resize
+    // some browsers report "fullscreen entered" before the final window size: re-layout once the
+    // opening animation is over and once more a moment later
+    this.pswp.on('openingAnimationEnd', onResize);
+    setTimeout(onResize, 500);
     this.pswp.on('close', () => {
       document.removeEventListener('fullscreenchange', onFs);
       removeEventListener('resize', onResize);
+      removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     });
   }

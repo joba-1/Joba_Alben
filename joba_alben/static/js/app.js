@@ -5,6 +5,7 @@ import { t, setLang, setAdminName, lang as curLang } from './i18n.js';
 import { AlbumView } from './albumview.js';
 import { PhotoView } from './photoview.js';
 import { ArrangeView } from './arrangeview.js';
+import { MapView } from './mapview.js';
 import { Uploader } from './upload.js';
 import { Live } from './live.js';
 
@@ -19,7 +20,7 @@ class App {
     this.album = null;
     this.order = [];
     this.view = null;
-    this.views = { album: new AlbumView(this), photo: new PhotoView(this), arrange: new ArrangeView(this) };
+    this.views = { album: new AlbumView(this), photo: new PhotoView(this), arrange: new ArrangeView(this), map: new MapView(this) };
     this.live = new Live(this);
     this.onViewChange = () => this.live.onLocalNav();
   }
@@ -82,6 +83,7 @@ class App {
     let next, arg, full = false;
     if ((m = p.match(/^\/photo\/(\d+)(\/full)?$/))) { next = this.views.photo; arg = +m[1]; full = !!m[2]; }
     else if (p === '/arrange' && !this.me.guest) next = this.views.arrange;
+    else if (boot.map && (m = p.match(/^\/map(?:\/(\d+))?$/))) { next = this.views.map; arg = m[1] ? +m[1] : null; }
     else if (p === '/me') next = 'me';
     else if ((m = p.match(/^\/p\/(\d+)$/))) { next = this.views.album; arg = +m[1] - 1; }
     else { next = this.views.album; arg = -1; }  // '/' = title page

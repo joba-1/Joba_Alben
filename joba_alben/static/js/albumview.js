@@ -1,7 +1,7 @@
 // Album view: pages like a printed album; spreads on wide screens, one page per
 // screen on phones; native scroll-snap for swiping (spec-ui §2).
 
-import { h, imgUrl, boot, api, modal, toast, fmtTs, wordDiff, ApiError } from './util.js';
+import { h, fill, imgUrl, boot, api, modal, toast, fmtTs, wordDiff, ApiError } from './util.js';
 import { t, pick, lang } from './i18n.js';
 import { layoutPage } from './layout.js';
 
@@ -91,6 +91,7 @@ export class AlbumView {
           h('button', { class: 'icon member-only', title: t('edit'), 'aria-label': t('edit'), onclick: () => this.editDescription() }, '✎'),
           h('button', { class: 'icon', title: t('versions'), 'aria-label': t('versions'), onclick: () => this.descriptionVersions() }, '🕘')),
         h('p', { class: 'muted', text: `${n} ${t('photos')} · ${this.app.album.pages.length} ${t('pages')}` }),
+        boot.map && this.app.album.located ? h('button', { class: 'tp-route', type: 'button', onclick: () => this.app.navigate('/map') }, '🗺 ', t('route')) : null,
         h('p', { class: 'muted small', text: t('privateNote') })));
   }
 
@@ -117,7 +118,7 @@ export class AlbumView {
     if (!hist.length) { toast(t('addAlbumDescription')); return; }
     const current = hist[0];
     const preview = h('div', { class: 'vpreview' });
-    const show = (v) => preview.replaceChildren(
+    const show = (v) => fill(preview,
       h('p', { class: 'diff' }, wordDiff(current.body, v.body).map(p => p.op === '=' ? p.text : h(p.op === '+' ? 'ins' : 'del', { text: p.text }))),
       v.id !== current.id ? h('button', { class: 'primary member-only', type: 'button', onclick: async () => {
         await api('POST', '/api/text', { field: 'album_description', lang, body: v.body, parent: current.id });

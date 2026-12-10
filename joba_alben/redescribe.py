@@ -13,6 +13,7 @@ import logging
 import re
 import shlex
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -46,6 +47,60 @@ def strip_texts(sidecar: str, context: str, translate_only: bool = False) -> str
     return "".join(kept)
 
 
+def people_from_faces_db(faces_db: Path, candidates: list[str]) -> str | None:
+    """'## People' body for a photo the faces DB already knows (read-only lookup).
+
+    Seeded photos come from the archive, whose sidecars may lack a People section although the
+    archive's face detection ran on them. The faces DB stores them by their path in the archive
+    tree; the first candidate path (or unique '*/<name>' match) with faces wins. Faces are named
+    by their cluster label, unnamed ones get Joba_Fotoarchiv's placeholder (person_017), and the
+    '__ignore__' cluster is left out. None when the photo is unknown or has no faces."""
+    if not faces_db.exists():
+        return None
+    con = sqlite3.connect(f"file:{faces_db}?mode=ro", uri=True, timeout=10)
+    try:
+        path = None
+        for c in candidates:
+            if con.execute("SELECT 1 FROM processed WHERE image_path=?", (c,)).fetchone():
+                path = c
+                break
+        if not path and candidates:
+            name = candidates[-1].rsplit("/", 1)[-1]
+            hits = [r[0] for r in con.execute("SELECT image_path FROM processed WHERE image_path LIKE ?",
+                                              (f"%/{name}",))]
+            path = hits[0] if len(hits) == 1 else None
+        if not path:
+            return None
+        rows = con.execute("SELECT f.cluster_id, f.kind, c.label FROM faces f JOIN clusters c ON c.id=f.cluster_id"
+                           " WHERE f.image_path=? ORDER BY f.bbox_x1", (path,)).fetchall()
+    finally:
+        con.close()
+    known, unknown = [], []
+    for cid, kind, label in rows:
+        if label == "__ignore__":
+            continue
+        name, group = (label, known) if label else (f"{kind}_{cid:03d}", unknown)
+        if name.lower() not in (n.lower() for n in group):
+            group.append(name)
+    lines = ([f"Known: {', '.join(known)}"] if known else []) + ([f"Unknown: {', '.join(unknown)}"] if unknown else [])
+    return "\n".join(lines) or None
+
+
+def archive_paths(rel_path: str, orig_name: str, taken: str | None) -> list[str]:
+    """Where the archive probably keeps this photo: YYYY/MM/<original name>, then the library path."""
+    out = []
+    if taken and len(taken) >= 7:
+        out.append(f"{taken[:4]}/{taken[5:7]}/{orig_name}")
+    out.append(rel_path)
+    return out
+
+
+def add_people(sidecar: str, body: str | None) -> str:
+    if not body or "## People" in sidecar:
+        return sidecar
+    return sidecar.rstrip("\n") + f"\n\n## People\n\n{body}\n"
+
+
 def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, keep_tmp: bool = False,
                translate_only: bool = False) -> int:
     ps = cfg["fotoarchiv"]
@@ -56,9 +111,13 @@ def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, ke
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     ctx = album_context(cfg, db)
-    rows = db.q("SELECT id, rel_path FROM photo WHERE deleted_at IS NULL AND rel_path NOT LIKE 'uploads/%' ORDER BY id")
+    rows = db.q("SELECT id, rel_path, orig_name, taken_at FROM photo WHERE deleted_at IS NULL"
+                " AND rel_path NOT LIKE 'uploads/%' ORDER BY id")
     if photo_ids:
         rows = [r for r in rows if r["id"] in set(photo_ids)]
+    conf = yaml.safe_load(Path(ps["config"]).read_text(encoding="utf-8"))
+    faces_db = Path((conf.get("faces") or {}).get("db") or "/nonexistent")
+    named = 0
     for r in rows:
         src = lib / r["rel_path"]
         dst = tmp / r["rel_path"]
@@ -66,8 +125,13 @@ def redescribe(cfg: Config, db: Database, photo_ids: list[int] | None = None, ke
         shutil.copyfile(src, dst)
         sc = src.with_name(src.name + ".txt")
         old = sc.read_text(encoding="utf-8") if sc.exists() else f"## File\n\n{r['rel_path']}\n\n"
-        dst.with_name(dst.name + ".txt").write_text(strip_texts(old, ctx, translate_only), encoding="utf-8")
-    conf = yaml.safe_load(Path(ps["config"]).read_text(encoding="utf-8"))
+        people = None if "## People" in old else people_from_faces_db(
+            faces_db, archive_paths(r["rel_path"], r["orig_name"], r["taken_at"]))
+        named += bool(people)
+        dst.with_name(dst.name + ".txt").write_text(add_people(strip_texts(old, ctx, translate_only), people),
+                                                    encoding="utf-8")
+    if named:
+        log.info("people from the faces DB for %d photo(s)", named)
     conf["source"] = str(tmp)
     conf["targets"] = {"image": str(tmp), "video": str(tmp), "audio": str(tmp)}
     (tmp / "fotoarchiv.yaml").write_text(yaml.safe_dump(conf, allow_unicode=True, sort_keys=False), encoding="utf-8")

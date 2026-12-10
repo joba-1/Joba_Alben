@@ -11,6 +11,8 @@ and made for phones as well as wide screens.
   - Titles and descriptions are versioned and edited in two languages (de/en).
   - Members upload single photos or whole folders, resumable, with duplicates detected and the
     uploader deciding whether GPS is kept.
+- **Travel route:** an OpenStreetMap map with the photos' places in time order (tiles are
+  fetched and cached by the server, so the browser talks to nobody else).
 - **Live shows:** one member presents and the others follow on their own devices, with a chat
   whose messages stay as photo comments.
 - **Access:** only invited email addresses. Login works with a one-time code by mail; after
@@ -80,4 +82,5 @@ whoever passes on a changed version must publish its source under the same licen
 
 Bundled and used third-party code keeps its own license (all GPL-compatible):
 Vendored front-end libraries: [SortableJS](https://github.com/SortableJS/Sortable) and
-[PhotoSwipe](https://photoswipe.com) (MIT, licenses in `joba_alben/static/vendor/`).
+[PhotoSwipe](https://photoswipe.com) (MIT), [Leaflet](https://leafletjs.com) (BSD-2); licenses in
+`joba_alben/static/vendor/`. Map data © OpenStreetMap contributors (ODbL).

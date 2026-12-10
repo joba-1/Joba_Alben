@@ -27,6 +27,9 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// replaceChildren() would print "null"/"false" for empty slots: drop them
+export function fill(el, ...children) { el.replaceChildren(...children.flat().filter(c => c != null && c !== false)); return el; }
+
 export class ApiError extends Error {
   constructor(status, data) { super(data && data.error || data && data.detail || String(status)); this.status = status; this.data = data; }
 }

@@ -3,6 +3,6 @@
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 
-__version__ = "1.5.1"
+__version__ = "1.7.0"
 __author__ = "Joachim Banzhaf"
 __url__ = "https://github.com/joba-1/Joba_Alben"

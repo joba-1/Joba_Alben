@@ -56,6 +56,9 @@ def test_guest_can_look_but_not_change(app, state, ute_c):
     assert g.get(f"/m/{sha}/thumb.webp").status_code == 200
     assert g.get(f"/api/history?photo={pid}&field=title&lang=de").status_code == 200
     assert g.get("/api/me").json() == {"guest": True, "name": "Anna", "until": d["expires_at"], "devices": []}
+    assert g.get("/api/route").status_code == 200        # the travel route is looking, too
+    assert g.post("/api/op", json={"op": "photo.delete", "photo": pid}).status_code == 403
+    assert g.get("/api/trash").status_code == 403
     # nothing that changes anything, no originals, no own guest links
     assert g.post("/api/text", json={"photo": pid, "field": "title", "lang": "de", "body": "x"}).status_code == 403
     assert g.post("/api/op", json={"op": "page.add", "at": 0}).status_code == 403

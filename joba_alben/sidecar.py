@@ -117,7 +117,8 @@ def taken_to_iso(raw: str | None) -> tuple[str | None, str | None]:
     if not raw:
         return None, None
     raw = raw.strip()
-    m = re.match(r"^(\d{4})(?::(\d{2}))?(?::(\d{2}))?(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?", raw)
+    # EXIF writes "2024:07:14 12:00:01", Joba_Fotoarchiv sidecars "2024-07-14 12:00:01": accept both
+    m = re.match(r"^(\d{4})(?:[:-](\d{2}))?(?:[:-](\d{2}))?(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?", raw)
     if not m:
         return None, None
     y, mo, d, hh, mi, ss = m.groups()
