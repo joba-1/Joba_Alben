@@ -5,6 +5,7 @@ One **instance** = one album = one group. The examples use an instance called `s
 | What | Where |
 |---|---|
 | Code and venv (shared by all instances) | `/usr/local/lib/joba-alben` |
+| Admin command | `/usr/local/bin/joba-alben`: the CLI as the service user, from your own login (see below) |
 | Instance config | `/etc/joba-alben/<instance>.yaml` (mode 640, group `joba-alben`) |
 | Generated Joba_Fotoarchiv config | `/etc/joba-alben/<instance>.fotoarchiv.yaml` |
 | Data | `/var/lib/joba-alben/<instance>/`: `joba-alben.sqlite3`, `library/` (originals + `.txt` sidecars), `derived/` (regenerable), `incoming/` (partial uploads) |
@@ -43,7 +44,7 @@ kept in the git checkout.
    it does **not** cover `/album/` (spec-auth R7). Then run
    `sudo apachectl configtest && sudo systemctl reload apache2`.
 5. **Photos (optional):**
-   `sudo -u joba-alben /usr/local/lib/joba-alben/.venv/bin/joba-alben --instance <album> import /path/to/photos`.
+   `joba-alben --instance <album> import /path/to/photos` (an absolute path).
    The `joba-alben` user needs read access to the source; copy the photos to a readable place
    first if needed. Members can also simply upload.
 6. **Album description:** log in and write it on the title page (✎).
@@ -53,7 +54,7 @@ kept in the git checkout.
 What `install.sh` does on each run (idempotent):
 
 1. creates the user `joba-alben` (groups `video`, `render`, needed for Joba_Fotoarchiv's GPU face detection),
-2. installs the code and the uv venv (runtime dependencies only),
+2. installs the code, the uv venv (runtime dependencies only) and the admin command `/usr/local/bin/joba-alben`,
 3. sets the SELinux `bin_t` labels,
 4. creates the config from the example if it is missing (and stops),
 5. generates the Joba_Fotoarchiv config,
@@ -64,6 +65,74 @@ What `install.sh` does on each run (idempotent):
 
 **Apache is not reloaded automatically**, because a reload may disturb other sites on the same server.
 
+## Running the admin command
+
+Everything below runs from your own login, with no venv activated:
+
+```
+joba-alben instances                       # all albums on this server
+joba-alben --instance summer-2024 todo     # what is open in one album, with the reactions
+```
+
+`/usr/local/bin/joba-alben` is a small wrapper that runs
+`/usr/local/lib/joba-alben/.venv/bin/joba-alben` as the service user `joba-alben` via `sudo`,
+because only that user may write the album databases. So it asks for your sudo password, and
+paths you give it (`import <folder>`) must be absolute and readable by `joba-alben`.
+
+The album configs belong to root (`/etc/joba-alben/<album>.yaml`, mode 640). Edit them with
+`sudoedit /etc/joba-alben/<album>.yaml`; changes to `users:` take effect immediately.
+
+`joba-alben --help` and `joba-alben <command> --help` list all commands and options.
+
+## Open items and how to react
+
+### Which albums are there?
+
+```
+$ joba-alben instances
+ALBUM            TITLE              VISIBLE  PORT  SERVICE  MEMBERS  PHOTOS  OPEN
+winter-2025      Winter 2025        private  8130  active   9        412     3 not invited
+summer-2024      Sommer 2024        public   8129  active   14       980     1 access request(s), 2 feedback
+```
+
+One line per album config in `/etc/joba-alben/` (`--dir` for another directory). `SERVICE` is
+`systemctl is-active joba-alben@<album>`; `MEMBERS` counts `users:` without the admin; `OPEN`
+summarises what `todo` shows in detail. The start page shows album admins the same numbers.
+
+### What is open in one album?
+
+```
+$ joba-alben --instance summer-2024 todo
+summer-2024 – Sommer 2024 (public)
+
+[1] Access request #4 from Eve <eve@example.org>, 2026-12-09 14:02
+    „Ich war auch am Gardasee dabei“
+    → grant:         sudoedit /etc/joba-alben/summer-2024.yaml   # add under users:  - {email: "eve@example.org", name: "Eve"}
+                     joba-alben --instance summer-2024 invite --to eve@example.org
+    → decline:       joba-alben --instance summer-2024 requests --decline 4 [--note "…"]   # polite mail, closes it
+    → dismiss:       joba-alben --instance summer-2024 requests --dismiss 4   # no mail: spam, duplicate, done otherwise
+…
+```
+
+Each item lists the possible reactions as ready-to-run commands. `todo` only reads; nothing
+changes until you run one of them. "nothing open" means there is nothing to do.
+
+### The cases
+
+| Open item | Shown when | Reactions |
+|---|---|---|
+| **Access request**, requester not on `users:` | Someone filled in the form on a public album (you also got a mail). | **Grant:** add the printed line under `users:` (`sudoedit`), then `invite --to <email>`. The invitation answers the request and closes it. **Decline:** `requests --decline <id>` mails a short, friendly refusal (reply-to you) and closes it; `--note "…"` replaces the standard sentence with your own, `--dry-run` shows the mail first. **Dismiss:** `requests --dismiss <id>` closes it without any mail (spam, a duplicate, settled by phone). |
+| **Access request**, requester already on `users:` and logged in | They asked before you added them, or asked although they were already in. | `requests --dismiss <id>`. |
+| **Access request**, requester already on `users:`, not invited | You added them before inviting. | `invite --to <email>` (closes the request), or `--dismiss`. |
+| **Access request**, requester already on `users:`, invited, never logged in | The invitation probably got lost (spam folder, typo in the address). | `invite --to <email> --resend`, then `requests --dismiss <id>`; check the address in `users:` first. |
+| **Members not invited** | Someone is on `users:` but has never had an invitation mail. | `invite --dry-run` to check, then `invite` (all) or `invite --to <email> …` (some). Not wanted after all: remove them from `users:`. |
+| **Feedback** | A member sent feedback (💬) that is not marked done (you also got a mail). | Answer by mail to the author; `feedback` shows the text and the context (page, photo, browser). Then `feedback --done <id>`. |
+| **Failed jobs** | A background job (image derivation or Joba_Fotoarchiv) failed three times and gave up (you also got a mail). | Look for the cause: `sudo journalctl -u joba-alben@<album> -e`. Fix it (Ollama down, geocoder, disk full), then run `reprocess` (Joba_Fotoarchiv) or `derive` (images). A successful run closes the failed jobs. |
+| **Photos stuck** | Photos are still waiting for their AI description but no Joba_Fotoarchiv run is queued. | Same as failed jobs: check the journal, then `reprocess`. |
+
+Overviews of what is closed: `requests --all` (each request with granted / declined /
+dismissed and the date), `feedback --all`.
+
 ## Daily tasks
 
 | Task | How |
@@ -71,18 +140,18 @@ What `install.sh` does on each run (idempotent):
 | Add a member | Add `- { email: …, name: … }` under `users:`. It takes effect immediately, with no restart. Then `invite`. |
 | Invite | `joba-alben --instance X invite` mails everyone on `users:` who has not had an invitation: link, how the code login works, a short guide. Options: `--dry-run` (show, send nothing), `--preview <address>` (one sample to you, nothing recorded), `--to <email> …` (only these), `--resend` (again). |
 | Invitation text | `joba-alben --instance X invite --show-template > /etc/joba-alben/X.invite.txt`, then edit it: own wording, optional first line `Subject: …`, placeholders `{name}` `{email}` `{url}` `{portal_url}` `{title}` `{admin}` `{description_de}` `{description_en}` `{note}`. Unknown placeholders are rejected before anything is sent. A personal paragraph for one run: `invite --note "…"`. |
-| Access request | Arrives by mail with a ready-to-paste YAML line. Paste it, then `invite`; the request counts as answered. |
+| Access request | Arrives by mail with a ready-to-paste YAML line. Paste it, then `invite`; the request counts as answered. Or `requests --decline <id>` / `--dismiss <id>` (see the cases above). |
 | Uninvite | Remove the entry. That person's devices are logged out on their next request. |
 | Devices | `joba-alben --instance X devices [email]`, `joba-alben --instance X revoke <email or id>` |
-| Feedback | Arrives by mail. `joba-alben --instance X feedback` lists feedback and access requests. |
+| Feedback | Arrives by mail. `joba-alben --instance X feedback` lists the open feedback (`--all`: also the handled), `feedback --done <id>` marks it handled. |
+| Everything open | `joba-alben instances` (all albums), `joba-alben --instance X todo` (one album, with the reactions). |
 | Arrangement history | `joba-alben --instance X rollback --list`, then `rollback --to-rev N` |
 | Name new faces | `joba-fotoarchiv --label` (the shared faces DB), then `joba-alben --instance X reprocess` |
 | Retry failed AI processing | `joba-alben --instance X reprocess` |
 | Regenerate images | After changing `images:` in the config: `joba-alben --instance X derive --force` |
 | New AI texts for imported photos | `joba-alben --instance X redescribe [--photos 1,2] [--translate-only]` |
 
-Run the CLI as the service user:
-`sudo -u joba-alben /usr/local/lib/joba-alben/.venv/bin/joba-alben --instance X …`
+All commands as described in "Running the admin command" above.
 
 ## Updating
 

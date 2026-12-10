@@ -29,8 +29,8 @@
               {% if a.admin %}
                 <p class="admininfo small">⚙ {{ a.members }} {{ ('Mitglied' if a.members == 1 else 'Mitglieder') if de else ('member' if a.members == 1 else 'members') }}
                   {% if a.not_invited %} · <b>{{ a.not_invited }} {{ 'noch nicht eingeladen' if de else 'not invited yet' }}</b>{% endif %}
-                  {% if a.open_requests %} · <b>{{ a.open_requests }} {{ 'offene Zugangsanfragen' if de else 'open access requests' }}</b>{% endif %}
-                  <span class="muted"> · joba-alben --instance {{ a.name }} invite</span></p>
+                  {% if a.open_requests %} · <b>{{ a.open_requests }} {{ ('offene Zugangsanfrage' if a.open_requests == 1 else 'offene Zugangsanfragen') if de else ('open access request' if a.open_requests == 1 else 'open access requests') }}</b>{% endif %}
+                  <span class="muted"> · joba-alben --instance {{ a.name }} todo</span></p>
               {% endif %}
             </li>
           {% endfor %}

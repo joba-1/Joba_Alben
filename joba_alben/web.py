@@ -25,6 +25,7 @@ from .db import SHARED_MIGRATIONS, Database
 from .hub import Client, Hub
 from .live import Live
 from .mailer import Mailer
+from .todo import yaml_user_line
 from .upload import UploadError, Uploads
 from .worker import Worker
 
@@ -299,12 +300,12 @@ def create_app(cfg: Config, state: AppState | None = None, start_worker: bool = 
                       (name, email, message, ip, now))
         adm = cfg["admin"].get("email")
         if adm:
-            yaml_line = json.dumps({"email": email, "name": name}, ensure_ascii=False).replace('"email"', "email").replace('"name"', "name")
             bg.add_task(st.mailer.send, adm, f"Zugangsanfrage {cfg['instance']['title']}: {name}",
                         f"{name} <{email}> möchte Zugang zu „{cfg['instance']['title']}“.\n\n"
                         f"Nachricht:\n{message or '(keine)'}\n\nIP: {ip}\n\n"
                         f"Zum Freischalten in {cfg.path or 'config.yaml'} unter users: einfügen:\n"
-                        f"  - {yaml_line}\n")
+                        f"  {yaml_user_line(email, name)}\n\n"
+                        f"Alles Offene mit den möglichen Reaktionen: joba-alben --instance {cfg.instance} todo\n")
         return templates.TemplateResponse(request, "request_access.html", page_ctx(request, done=True))
 
     # ------------------------------------------------------------ app shell (SPA routes)

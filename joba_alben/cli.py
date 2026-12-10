@@ -72,7 +72,17 @@ def cmd_derive(args) -> None:
     with db.tx() as c:
         for pid, dom in doms.items():
             c.execute("UPDATE photo SET dominant_rgb=? WHERE id=?", (dom, pid))
+    _resolve_failed(db, "derive")
     print(f"derived {len(items)} photos")
+
+
+def _resolve_failed(db: Database, kind: str) -> None:
+    """A manual run that succeeded closes the jobs of that kind that had given up (`todo`)."""
+    with db.tx() as c:
+        n = c.execute("UPDATE job SET state='resolved', updated_at=? WHERE kind=? AND state='failed'",
+                      (time.time(), kind)).rowcount
+    if n:
+        print(f"closed {n} failed {kind} job(s)")
 
 
 def cmd_users(args) -> None:
@@ -122,12 +132,143 @@ def cmd_rollback(args) -> None:
 
 
 def cmd_feedback(args) -> None:
+    """Feedback from the album (newest first); --done marks entries as handled."""
+    from .todo import when
+
     cfg = _cfg(args)
     db = Database(cfg.db_path)
-    for r in db.q("SELECT * FROM feedback ORDER BY id DESC LIMIT 50"):
-        print(f"#{r['id']} {r['ts']} {r['author']} [{r['category']}]\n  {r['body']}\n  {r['context_json']}\n")
-    for r in db.q("SELECT * FROM access_request ORDER BY id DESC LIMIT 50"):
-        print(f"access request {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['ts']))} {r['name']} <{r['email']}>: {r['message']}")
+    if args.done:
+        with db.tx() as c:
+            for fid in args.done:
+                n = c.execute("UPDATE feedback SET handled_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')"
+                              " WHERE id=? AND handled_at IS NULL", (fid,)).rowcount
+                print(f"feedback #{fid}: {'done' if n else 'not found or already done'}")
+        return
+    sql = "SELECT * FROM feedback" + ("" if args.all else " WHERE handled_at IS NULL") + " ORDER BY id DESC LIMIT 50"
+    rows = db.q(sql)
+    for r in rows:
+        state = f"done {when(r['handled_at'])}" if r["handled_at"] else "open"
+        print(f"#{r['id']} {when(r['ts'])} {r['author']} [{r['category']}] ({state})\n"
+              f"  {r['body']}\n  {r['context_json']}\n")
+    if not rows:
+        print("no open feedback" + ("" if args.all else " (--all shows the handled ones)"))
+
+
+def _request_state(r) -> str:
+    if r["granted_at"]:
+        return "granted " + time.strftime("%Y-%m-%d", time.localtime(r["granted_at"]))
+    if r["dismissed_at"]:
+        what = "declined (mail sent)" if r["notified_at"] else "dismissed"
+        return f"{what} " + time.strftime("%Y-%m-%d", time.localtime(r["dismissed_at"]))
+    return "open"
+
+
+DECLINE_TEXT = """Hallo {name},
+
+danke für deine Anfrage zum Fotoalbum „{title}“.
+
+{reason}
+
+Viele Grüße
+{admin}
+"""
+DECLINE_REASON = "Leider kann ich dir keinen Zugang geben – das Album ist nur für einen kleinen, festen Kreis gedacht."
+
+
+def cmd_requests(args) -> None:
+    """Access requests: list them, or close them without access (--dismiss quietly, --decline with a mail)."""
+    from .mailer import Mailer
+    from .todo import format_items, items
+
+    cfg = _cfg(args)
+    db = Database(cfg.db_path)
+    ids = args.dismiss or args.decline
+    if not ids:
+        rows = db.q("SELECT * FROM access_request ORDER BY id DESC LIMIT 100") if args.all else []
+        for r in rows:
+            print(f"#{r['id']} {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['ts']))} {r['name']} <{r['email']}>"
+                  f" ({_request_state(r)})\n  {r['message'] or '(no message)'}\n")
+        if not args.all:
+            its = [it for it in items(cfg, db.conn) if it.kind == "request"]
+            print(format_items(its) if its else "no open access requests (--all shows the closed ones)")
+        return
+    mailer = Mailer(cfg)
+    admin = cfg["admin"].get("name") or "Admin"
+    for rid in ids:
+        r = db.q1("SELECT * FROM access_request WHERE id=?", (rid,))
+        if not r or _request_state(r) != "open":
+            print(f"request #{rid}: {'not found' if not r else _request_state(r)} - nothing to do")
+            continue
+        if args.decline:
+            subject = f"Deine Anfrage: {cfg['instance']['title']}"
+            body = DECLINE_TEXT.format(name=r["name"], title=cfg["instance"]["title"], admin=admin,
+                                       reason=(args.note or DECLINE_REASON).strip())
+            if args.dry_run:
+                print(f"would mail {r['email']}: {subject}\n\n{body}")
+                continue
+            mailer.send(r["email"], subject, body, reply_to=cfg["admin"].get("email") or None)
+        now = time.time()
+        with db.tx() as c:
+            c.execute("UPDATE access_request SET dismissed_at=?, notified_at=? WHERE id=?",
+                      (now, now if args.decline else None, rid))
+        print(f"request #{rid} from {r['name']} <{r['email']}>: {'declined, mail sent' if args.decline else 'dismissed'}")
+
+
+def cmd_todo(args) -> None:
+    """Everything in this album that waits for the admin, with the command for each reaction."""
+    from .todo import connect_ro, format_items, items
+
+    cfg = _cfg(args)
+    con = connect_ro(cfg)   # read-only: listing never migrates or locks the album's database
+    try:
+        its = items(cfg, con)
+    finally:
+        if con:
+            con.close()
+    print(f"{cfg.instance} – {cfg['instance']['title']} ({'public' if cfg.is_public else 'private'})\n")
+    print(format_items(its) if its else "nothing open")
+
+
+def cmd_instances(args) -> None:
+    """All albums configured on this server, with what is open in each (details: `todo`)."""
+    import subprocess
+
+    from .portal import AlbumRegistry
+    from .todo import connect_ro, counts
+
+    albums = AlbumRegistry(Path(args.dir)).albums()
+    if not albums:
+        print(f"no albums in {args.dir}")
+        return
+    rows = []
+    for c in sorted(albums, key=lambda c: c.instance):
+        try:
+            svc = subprocess.run(["systemctl", "is-active", f"joba-alben@{c.instance}"], capture_output=True,
+                                 text=True, timeout=5).stdout.strip() or "?"
+        except (OSError, subprocess.SubprocessError):
+            svc = "?"
+        con = None
+        try:
+            con = connect_ro(c)
+            n = counts(c, con)
+            photos = con.execute("SELECT count(*) FROM photo WHERE deleted_at IS NULL").fetchone()[0] if con else 0
+        except Exception as e:   # one broken album must not hide the others
+            n, photos = {"error": 1}, 0
+            print(f"{c.instance}: {e}", file=sys.stderr)
+        finally:
+            if con:
+                con.close()
+        members = len([u for u in c.users().values() if not u.is_admin])
+        labels = {"request": "access request(s)", "invite": "not invited", "feedback": "feedback",
+                  "job": "failed job(s)", "processing": "photo(s) stuck", "error": "unreadable DB"}
+        open_ = ", ".join(f"{n[k]} {labels[k]}" for k in labels if n.get(k)) or "-"
+        rows.append((c.instance, c["instance"]["title"], "public" if c.is_public else "private",
+                     str(c["server"]["port"]), svc, str(members), str(photos), open_))
+    head = ("ALBUM", "TITLE", "VISIBLE", "PORT", "SERVICE", "MEMBERS", "PHOTOS", "OPEN")
+    w = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head) - 1)]
+    for r in [head, *rows]:
+        print("  ".join(v.ljust(w[i]) for i, v in enumerate(r[:-1])) + "  " + r[-1])
+    print("\ndetails and reactions: joba-alben --instance <album> todo")
 
 
 def cmd_fotoarchiv_config(args) -> None:
@@ -159,6 +300,7 @@ def cmd_reprocess(args) -> None:
     w = Worker(cfg, db)
     if cfg["fotoarchiv"].get("enabled") and not args.reread_only:
         w.do_fotoarchiv()
+        _resolve_failed(db, "fotoarchiv")
     else:
         print(f"photo sidecars updated: {w.reread_sidecars()}")
 
@@ -252,7 +394,23 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--to-rev", type=int, default=0)
     p.add_argument("--list", action="store_true")
     p.set_defaults(fn=cmd_rollback)
-    sub.add_parser("feedback").set_defaults(fn=cmd_feedback)
+    p = sub.add_parser("feedback", help="list open feedback; --done marks it handled")
+    p.add_argument("--all", action="store_true", help="also feedback already handled")
+    p.add_argument("--done", type=int, nargs="+", metavar="ID", help="mark these feedback entries as handled")
+    p.set_defaults(fn=cmd_feedback)
+    p = sub.add_parser("requests", help="open access requests; close them with --dismiss or --decline")
+    p.add_argument("--all", action="store_true", help="all requests, closed ones included")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--dismiss", type=int, nargs="+", metavar="ID", help="close without access and without a mail")
+    g.add_argument("--decline", type=int, nargs="+", metavar="ID", help="close without access, with a short mail")
+    p.add_argument("--note", metavar="TEXT", help="with --decline: your own sentence instead of the standard one")
+    p.add_argument("--dry-run", action="store_true", help="with --decline: show the mail, send and change nothing")
+    p.set_defaults(fn=cmd_requests)
+    sub.add_parser("todo", help="everything open in this album, with the command for each reaction"
+                   ).set_defaults(fn=cmd_todo)
+    p = sub.add_parser("instances", help="all albums on this server and what is open in each")
+    p.add_argument("--dir", default="/etc/joba-alben", help="directory of the album configs")
+    p.set_defaults(fn=cmd_instances)
     p = sub.add_parser("fotoarchiv-config")
     p.add_argument("--base", default="/etc/joba-fotoarchiv/config.yaml")
     p.add_argument("--out")

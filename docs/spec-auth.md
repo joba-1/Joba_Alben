@@ -56,6 +56,10 @@ without logging in by itself, can be added later.
     mail cannon.
 - **Approval** is done by the admin adding the email to the config (A6). The address gets
   verified later, by the normal code login.
+- **Refusal:** `joba-alben requests --decline <id>` closes the request and mails the requester a
+  short refusal (triggered by the admin, one mail per request, so no mail cannon);
+  `--dismiss <id>` closes it silently (spam, duplicates). Open = neither granted nor dismissed;
+  `joba-alben todo` lists open requests with these reactions.
 - **Rate limits:** 3 per IP per hour, 20 per instance per day. Above that, the form says "try
   again later".
 - **Private instances** return 404 for the form.

@@ -23,7 +23,8 @@ text_version (id, photo_id NULL, page_id NULL, field 'title'|'description'|'page
 arrange_log  (id, rev, author, ts, op_json, inverse_json)
 upload       (id, owner, name, size, mtime, sha256, offset, location_policy, note,
               batch, state 'open'|'complete'|'aborted', created_at, updated_at, photo_id)
-job          (id, kind 'derive'|'fotoarchiv'|'reprocess', payload_json, state, tries,
+job          (id, kind 'derive'|'fotoarchiv'|'reprocess', payload_json,
+              state 'queued'|'running'|'done'|'failed'|'resolved' (failed, then fixed by a manual run), tries,
               not_before, last_error, created_at, updated_at)
 show         (id, presenter, started_at, ended_at)
 chat_msg     (id, show_id NULL, author, photo_id NULL, body NULL, ts, edited_at, deleted_at)
@@ -31,7 +32,7 @@ feedback     (id, author, category, body, context_json, ts, handled_at)
 login_code   (id, email, code_hash, expires_at, attempts_left, used_at, ip, ua)
 session      (id, email, token_hash UNIQUE, remember, created_at, last_seen_at,
               expires_at, absolute_expires_at, ua, ip_last)
-access_request (id, name, email, message, ip, ts, notified_at, granted_at)
+access_request (id, name, email, message, ip, ts, notified_at, granted_at, dismissed_at)
 ```
 
 Placement is stored directly on `photo` (`page_id`, `position`), because a photo appears on

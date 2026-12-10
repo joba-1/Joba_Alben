@@ -220,7 +220,12 @@ DROP TABLE login_code;
 DROP TABLE session;
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+# v6: an access request can be closed without granting it (`joba-alben requests --dismiss/--decline`)
+SCHEMA_V6 = """
+ALTER TABLE access_request ADD COLUMN dismissed_at REAL;
+"""
+
+MIGRATIONS: list[str] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]
 
 # The shared database of all albums on one server (/var/lib/joba-alben/shared.sqlite3): login
 # codes and device sessions, so one login is valid for every album (docs/spec-auth.md §3c).

@@ -31,6 +31,7 @@ from .auth import Auth, RateLimiter
 from .config import SESSION_COOKIE, Config, User, mailbox_key
 from .db import SHARED_MIGRATIONS, Database
 from .mailer import Mailer
+from .todo import open_requests
 from .web import add_security, client_ip
 
 log = logging.getLogger("joba_alben.portal")
@@ -117,7 +118,7 @@ def album_info(cfg: Config, user: User | None) -> AlbumInfo:
                 invited = {r[0] for r in con.execute("SELECT email FROM invitation")}
                 info.members = len(members) + 1   # with the admin who sees this line
                 info.not_invited = len([u for u in members if u.email not in invited])
-                info.open_requests = con.execute("SELECT count(*) FROM access_request WHERE granted_at IS NULL").fetchone()[0]
+                info.open_requests = len(open_requests(con))
         finally:
             con.close()
     except sqlite3.Error as e:

@@ -4,7 +4,8 @@
 #   sudo ./install.sh <album> [port]      e.g. sudo ./install.sh summer-2024 8129
 #   sudo ./install.sh portal [port]       the start page of all albums, e.g. port 8128
 #
-# Installs code + uv venv to /usr/local/lib/joba-alben (shared by all instances),
+# Installs code + uv venv to /usr/local/lib/joba-alben (shared by all instances), the admin
+# command /usr/local/bin/joba-alben (runs the CLI as the service user),
 # the service user `joba-alben`, /etc/joba-alben/<instance>.yaml (created from the example on
 # the first run, which then stops so you can edit it), the generated Joba_Fotoarchiv config, data dir, systemd units, the
 # Apache location file. `install.sh portal` sets up the start page instead. Apache is not reloaded
@@ -57,6 +58,7 @@ if ! grep -qs "^home = $UVPY/cpython-$PYTHON_VERSION-" "$PREFIX/.venv/pyvenv.cfg
 fi
 UV_PYTHON_INSTALL_DIR=$UVPY UV_NO_CONFIG=1 uv pip install --quiet --python "$PREFIX/.venv/bin/python" "$PREFIX"
 rm -rf "$PREFIX/build" "$PREFIX"/*.egg-info   # build leftovers of the non-editable install
+install -m 755 "$SRC/deploy/joba-alben-cli.sh" /usr/local/bin/joba-alben   # the CLI as the service user, from any login
 if command -v semanage >/dev/null; then   # SELinux: label the venv binaries so the service does not run as init_t
     semanage fcontext -a -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?" 2>/dev/null ||
         semanage fcontext -m -t bin_t "/usr/lib/joba-alben/\.venv/bin(/.*)?"
